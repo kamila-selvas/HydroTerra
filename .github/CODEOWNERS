@@ -1,0 +1,14 @@
+# Marcadores provisionales pendientes de actualizar con las cuentas definitivas de GitHub del equipo
+/frontend/src/app/                    @253423-boop
+/frontend/src/shared/                 @253423-boop
+/frontend/src/features/auth/          @253423-boop
+/frontend/src/features/admin/         @253423-boop
+/frontend/src/features/parcels/       @253423-boop
+
+# Pendientes de asignar cuentas reales de compañeros
+# /frontend/src/features/rainfall/    @frontend-dev2-placeholder
+# /frontend/src/features/comparison/  @frontend-dev2-placeholder
+# /frontend/src/features/reports/     @frontend-dev2-placeholder
+# /frontend/src/features/terrain3d/   @frontend-dev3-placeholder
+# /frontend/src/features/hydrology/   @frontend-dev3-placeholder
+# /backend/                           @backend-team-placeholder
