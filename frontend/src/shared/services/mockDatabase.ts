@@ -1,0 +1,420 @@
+import type {
+  BackupRecord,
+  Parcel,
+  ParcelHistoryEntry,
+  SimulationAuditRecord,
+  UserProfile,
+  UserRole,
+} from '@/shared/types/domain.types';
+import { ROLE_DEFINITIONS } from '@/shared/types/domain.types';
+
+/**
+ * Capa de datos simulados desacoplada para desarrollo sin backend.
+ * Todas las parcelas están ubicadas en zonas agrícolas rurales de Chiapas, México
+ * en formato GeoJSON RFC 7946 ([longitud, latitud]).
+ */
+const initialUsers: UserProfile[] = [
+  {
+    id: 'usr-001',
+    fullName: 'M.C. Carlos Mendoza Soto',
+    email: 'carlos.mendoza@example.com',
+    role: 'admin',
+    department: 'Administración de Plataforma (Demo)',
+    status: 'active',
+    lastLogin: '29/11/2026 14:10',
+    assignedParcelIds: ['parc-001', 'parc-002', 'parc-003', 'parc-004'],
+  },
+  {
+    id: 'usr-002',
+    fullName: 'Ing. Laura Ramos Morales',
+    email: 'laura.ramos@example.com',
+    role: 'agricultural_technician',
+    department: 'Brigada Agronómica Frailesca (Demo)',
+    status: 'active',
+    lastLogin: '29/11/2026 11:45',
+    assignedParcelIds: ['parc-001', 'parc-002', 'parc-003', 'parc-004'],
+  },
+  {
+    id: 'usr-003',
+    fullName: 'Dra. Sofía Alaminos Vega',
+    email: 'sofia.alaminos@example.com',
+    role: 'hydrological_analyst',
+    department: 'Unidad de Modelación Hidrológica (Demo)',
+    status: 'active',
+    lastLogin: '28/11/2026 18:20',
+    assignedParcelIds: ['parc-001', 'parc-002', 'parc-003', 'parc-004'],
+  },
+  {
+    id: 'usr-004',
+    fullName: 'Manuel Gómez Ruiz',
+    email: 'manuel.gomez@example.com',
+    role: 'agricultural_producer',
+    department: 'Predios San Rafael y Santa María (Demo)',
+    status: 'active',
+    lastLogin: '26/11/2026 09:30',
+    assignedParcelIds: ['parc-001', 'parc-002'],
+  },
+  {
+    id: 'usr-005',
+    fullName: 'Andrea Paz Cruz',
+    email: 'andrea.paz@example.com',
+    role: 'consultation_user',
+    department: 'Consulta Institucional (Demo)',
+    status: 'active',
+    lastLogin: '24/11/2026 16:05',
+    assignedParcelIds: ['parc-001'],
+  },
+  {
+    id: 'usr-006',
+    fullName: 'Jorge Domínguez Pérez',
+    email: 'jorge.dominguez@example.com',
+    role: 'agricultural_producer',
+    department: 'Agrícola Costa Sur (Demo)',
+    status: 'inactive',
+    lastLogin: '10/10/2026 12:15',
+    assignedParcelIds: ['parc-003'],
+  },
+  {
+    id: 'usr-007',
+    fullName: 'Elena Castellanos López',
+    email: 'elena.castellanos@example.com',
+    role: 'agricultural_technician',
+    department: 'Brigada Valles Centrales (Demo)',
+    status: 'active',
+    lastLogin: '27/11/2026 10:02',
+    assignedParcelIds: ['parc-003', 'parc-004'],
+  },
+];
+
+const initialParcels: Parcel[] = [
+  {
+    id: 'parc-001',
+    name: 'Rancho San Rafael — Lote El Porvenir',
+    referenceCode: 'DEMO-VF-001',
+    municipality: 'Villaflores',
+    region: 'Valle de la Frailesca, Villaflores, Chiapas',
+    producerId: 'usr-004',
+    producerName: 'Manuel Gómez Ruiz',
+    areaHa: 24.62,
+    areaM2: 246200,
+    elevationMsl: 562,
+    provenance: 'measured',
+    provenanceNote: 'Ejemplo demostrativo etiquetado como dato medido (simulado, sin conexión a backend).',
+    description:
+      'Parcela demostrativa en planicie agrícola rural dedicada a maíz de temporal, ubicada al sureste de la cabecera municipal de Villaflores.',
+    center: [-93.2265, 16.2082],
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-93.2292, 16.2104],
+          [-93.2241, 16.2108],
+          [-93.2237, 16.2063],
+          [-93.2289, 16.2059],
+          [-93.2292, 16.2104],
+        ],
+      ],
+    },
+    agronomy: {
+      soilType: 'Vertisol (ejemplo ilustrativo)',
+      soilTypeProvenance: 'measured',
+      texture: 'arcilloso',
+      infiltrationRateMmHr: 8.4,
+      infiltrationProvenance: 'estimated',
+      permeability: 'Lenta; requiere drenaje superficial en tormentas intensas',
+      currentCrop: 'Maíz de temporal',
+      vegetativeCoverPercent: 78,
+      surfaceConditions: ['vegetacion'],
+      agriculturalPractices: 'Curvas de nivel y terrazas de absorción',
+      notes: 'Registro demostrativo para validación de interfaz.',
+    },
+    hasSimulation: true,
+    lastSimulationId: 'sim-run-892',
+    updatedAt: '2026-10-18T14:32:00Z',
+  },
+  {
+    id: 'parc-002',
+    name: 'Finca Santa María — Lote La Niebla',
+    referenceCode: 'DEMO-TAP-002',
+    municipality: 'Tapachula',
+    region: 'Zona Cafetalera, Norte de Tapachula, Chiapas',
+    producerId: 'usr-004',
+    producerName: 'Manuel Gómez Ruiz',
+    areaHa: 18.15,
+    areaM2: 181500,
+    elevationMsl: 1085,
+    provenance: 'measured',
+    provenanceNote: 'Ejemplo demostrativo de levantamiento en ladera rural (simulado).',
+    description:
+      'Parcela ficticia en ladera cafetalera rural bajo sombra diversificada al norte de Tapachula.',
+    center: [-92.1862, 15.0842],
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-92.1885, 15.0862],
+          [-92.1841, 15.0866],
+          [-92.1838, 15.0825],
+          [-92.1882, 15.0821],
+          [-92.1885, 15.0862],
+        ],
+      ],
+    },
+    agronomy: {
+      soilType: 'Andosol (ejemplo ilustrativo)',
+      soilTypeProvenance: 'estimated',
+      texture: 'franco',
+      infiltrationRateMmHr: 22.0,
+      infiltrationProvenance: 'estimated',
+      permeability: 'Moderada a alta',
+      currentCrop: 'Café arábica bajo sombra',
+      vegetativeCoverPercent: 90,
+      surfaceConditions: ['vegetacion'],
+      agriculturalPractices: 'Terrazas individuales y labranza mínima',
+    },
+    hasSimulation: true,
+    lastSimulationId: 'sim-run-891',
+    updatedAt: '2026-11-04T09:15:00Z',
+  },
+  {
+    id: 'parc-003',
+    name: 'Plantación Los Mangos — Tablón 4',
+    referenceCode: 'DEMO-MAZ-003',
+    municipality: 'Mazatán',
+    region: 'Llanura Costera del Soconusco, Mazatán, Chiapas',
+    producerId: 'usr-006',
+    producerName: 'Jorge Domínguez Pérez',
+    areaHa: 31.4,
+    areaM2: 314000,
+    elevationMsl: 24,
+    provenance: 'estimated',
+    provenanceNote: 'Ejemplo demostrativo delimitado preliminarmente sobre ortofoto (simulado).',
+    description:
+      'Terreno agrícola ficticio de frutales en planicie rural al suroeste de Mazatán. Sin simulación hidrológica asociada.',
+    center: [-92.4785, 14.8355],
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-92.4816, 14.838],
+          [-92.4754, 14.8383],
+          [-92.4751, 14.8331],
+          [-92.4812, 14.8328],
+          [-92.4816, 14.838],
+        ],
+      ],
+    },
+    agronomy: {
+      soilType: 'Fluvisol (ejemplo ilustrativo)',
+      soilTypeProvenance: 'estimated',
+      texture: 'arenoso',
+      infiltrationRateMmHr: 18.5,
+      infiltrationProvenance: 'estimated',
+      permeability: 'Alta',
+      currentCrop: 'Mango Ataulfo',
+      vegetativeCoverPercent: 64,
+      surfaceConditions: ['suelo_desnudo', 'caminos'],
+      agriculturalPractices: 'Zanjas de drenaje agrícola superficial',
+    },
+    hasSimulation: false,
+    lastSimulationId: null,
+    updatedAt: '2026-09-12T17:45:00Z',
+  },
+  {
+    id: 'parc-004',
+    name: 'Campo Experimental San Antonio',
+    referenceCode: 'DEMO-OCO-004',
+    municipality: 'Ocozocoautla de Espinosa',
+    region: 'Valle Agrícola, Ocozocoautla de Espinosa, Chiapas',
+    producerId: 'usr-007',
+    producerName: 'Elena Castellanos López',
+    areaHa: 15.8,
+    areaM2: 158000,
+    elevationMsl: 815,
+    provenance: 'unknown',
+    provenanceNote: 'Registro histórico demostrativo sin metadatos de levantamiento.',
+    description:
+      'Parcela agrícola rural de granos básicos al sureste de Ocozocoautla. Sin simulación asociada.',
+    center: [-93.3465, 16.7275],
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-93.3489, 16.7294],
+          [-93.3442, 16.7296],
+          [-93.344, 16.7258],
+          [-93.3487, 16.7256],
+          [-93.3489, 16.7294],
+        ],
+      ],
+    },
+    agronomy: {
+      soilType: 'Cambisol (ejemplo ilustrativo)',
+      soilTypeProvenance: 'unknown',
+      texture: 'limoso',
+      infiltrationRateMmHr: 12.5,
+      infiltrationProvenance: 'unknown',
+      permeability: 'Moderada',
+      currentCrop: 'Frijol negro y maíz intercalado',
+      vegetativeCoverPercent: 52,
+      surfaceConditions: ['suelo_desnudo', 'vegetacion'],
+      agriculturalPractices: 'Labranza convencional',
+    },
+    hasSimulation: false,
+    lastSimulationId: null,
+    updatedAt: '2026-08-30T11:20:00Z',
+  },
+];
+
+const initialHistory: ParcelHistoryEntry[] = [
+  {
+    id: 'hist-001',
+    parcelId: 'parc-001',
+    timestamp: '2026-10-18T14:32:00Z',
+    authorName: 'Ing. Laura Ramos Morales',
+    authorRoleLabel: 'Técnico agrícola',
+    action: 'Actualización de características agrícolas',
+    summary: 'Ajuste ilustrativo de infiltración, cobertura y prácticas de conservación.',
+    changes: [
+      { field: 'Infiltración (mm/h)', previousValue: '6.0 mm/h', newValue: '8.4 mm/h' },
+      { field: 'Cobertura vegetal (%)', previousValue: '48%', newValue: '78%' },
+      {
+        field: 'Prácticas agrícolas',
+        previousValue: 'Labranza convencional',
+        newValue: 'Curvas de nivel y terrazas de absorción',
+      },
+    ],
+  },
+  {
+    id: 'hist-002',
+    parcelId: 'parc-001',
+    timestamp: '2026-06-12T10:14:00Z',
+    authorName: 'Ing. Laura Ramos Morales',
+    authorRoleLabel: 'Técnico agrícola',
+    action: 'Actualización de geometría 2D',
+    summary: 'Ajuste de vértices en el lindero norte (ejemplo demostrativo).',
+    changes: [
+      { field: 'Superficie aproximada', previousValue: '23.40 ha', newValue: '24.62 ha' },
+    ],
+  },
+  {
+    id: 'hist-003',
+    parcelId: 'parc-002',
+    timestamp: '2026-11-04T09:15:00Z',
+    authorName: 'Ing. Laura Ramos Morales',
+    authorRoleLabel: 'Técnico agrícola',
+    action: 'Actualización de cobertura vegetal',
+    summary: 'Registro estacional de sombra en cafetal (ejemplo demostrativo).',
+    changes: [{ field: 'Cobertura vegetal (%)', previousValue: '82%', newValue: '90%' }],
+  },
+];
+
+const initialBackups: BackupRecord[] = [
+  {
+    id: 'bkp-demo-01',
+    filename: 'demo_hydroterra_20261129.sql.gz',
+    timestamp: '2026-11-29T03:00:00Z',
+    sizeMb: 148.6,
+    checksum: 'sha256:demo8f9a...99a0',
+    triggerType: 'programado_demo',
+    statusLabel: 'Ejemplo ilustrativo',
+  },
+  {
+    id: 'bkp-demo-02',
+    filename: 'demo_hydroterra_20261128.sql.gz',
+    timestamp: '2026-11-28T03:00:00Z',
+    sizeMb: 147.2,
+    checksum: 'sha256:demo3a1c...11c4',
+    triggerType: 'programado_demo',
+    statusLabel: 'Ejemplo ilustrativo',
+  },
+  {
+    id: 'bkp-demo-03',
+    filename: 'demo_hydroterra_manual_20261127.sql.gz',
+    timestamp: '2026-11-27T16:22:10Z',
+    sizeMb: 146.9,
+    checksum: 'sha256:demod5e4...72f1',
+    triggerType: 'manual_demo',
+    statusLabel: 'Ejemplo ilustrativo',
+  },
+];
+
+const initialAudits: SimulationAuditRecord[] = [
+  {
+    id: 'sim-run-892',
+    parcelId: 'parc-001',
+    parcelName: 'Rancho San Rafael — Lote El Porvenir',
+    analystName: 'Dra. Sofía Alaminos Vega',
+    executedAt: '2026-11-28 11:24',
+    method: 'SCS-CN',
+    rainfallMm: 95.0,
+    durationHours: 6.0,
+    runoffVolumeM3: 12999,
+    peakDischargeM3s: null,
+    computeDurationSec: 4.8,
+    provenance: 'estimated',
+  },
+  {
+    id: 'sim-run-891',
+    parcelId: 'parc-002',
+    parcelName: 'Finca Santa María — Lote La Niebla',
+    analystName: 'Dra. Sofía Alaminos Vega',
+    executedAt: '2026-11-27 15:40',
+    method: 'Método Racional',
+    rainfallMm: 120.0,
+    durationHours: 2.0,
+    runoffVolumeM3: null,
+    peakDischargeM3s: 1.92,
+    computeDurationSec: 2.4,
+    provenance: 'estimated',
+  },
+  {
+    id: 'sim-run-890',
+    parcelId: 'parc-001',
+    parcelName: 'Rancho San Rafael — Lote El Porvenir',
+    analystName: 'Dra. Sofía Alaminos Vega',
+    executedAt: '2026-11-25 09:10',
+    method: 'SCS-CN',
+    rainfallMm: 45.0,
+    durationHours: 3.0,
+    runoffVolumeM3: 3496,
+    peakDischargeM3s: null,
+    computeDurationSec: 3.9,
+    provenance: 'estimated',
+  },
+  {
+    id: 'sim-run-889',
+    parcelId: 'parc-002',
+    parcelName: 'Finca Santa María — Lote La Niebla',
+    analystName: 'M.C. Carlos Mendoza Soto',
+    executedAt: '2026-11-20 16:05',
+    method: 'SCS-CN + Dirección de Flujo',
+    rainfallMm: 150.0,
+    durationHours: 8.0,
+    runoffVolumeM3: 12959,
+    peakDischargeM3s: 2.45,
+    computeDurationSec: 6.1,
+    provenance: 'estimated',
+  },
+];
+
+// Estado en memoria del adaptador mock (se reinicia al recargar o con resetMockDatabase)
+export const mockDb = {
+  users: structuredClone(initialUsers),
+  parcels: structuredClone(initialParcels),
+  history: structuredClone(initialHistory),
+  backups: structuredClone(initialBackups),
+  audits: structuredClone(initialAudits),
+};
+
+export function resetMockDatabase(): void {
+  mockDb.users = structuredClone(initialUsers);
+  mockDb.parcels = structuredClone(initialParcels);
+  mockDb.history = structuredClone(initialHistory);
+  mockDb.backups = structuredClone(initialBackups);
+  mockDb.audits = structuredClone(initialAudits);
+}
+
+export function getRoleLabel(role: UserRole): string {
+  return ROLE_DEFINITIONS[role].label;
+}

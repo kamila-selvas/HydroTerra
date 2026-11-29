@@ -1,0 +1,52 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-forest: #14532D;
+  --brand-secondary: #166534;
+  --hydro-blue: #0369A1;
+  --surface-bg: #F8FAFC;
+  --surface-card: #FFFFFF;
+  --ink-primary: #1E293B;
+  --ink-secondary: #475569;
+  --border-interactive: #64748B;
+  --status-error: #B91C1C;
+  --status-warning: #92400E;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--surface-bg);
+    color: var(--ink-primary);
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--hydro-blue) !important;
+    outline-offset: 2px !important;
+  }
+}
+
+/* Ajustes visuales para controles de MapLibre GL JS */
+.maplibregl-ctrl-scale {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  border-color: #1E293B !important;
+  color: #1E293B !important;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 11px;
+  padding: 2px 6px;
+}
+
+.maplibregl-ctrl-attrib {
+  font-size: 11px !important;
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  color: #1E293B !important;
+}
