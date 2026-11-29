@@ -54,3 +54,38 @@ export interface PrecipDiaria {
   fecha: string   // 'dd/mm'
   mm: number
 }
+
+// ─── Tipos de importación masiva (CSV / Excel) ───────────────────────────────
+
+export type SystemImportField =
+  | 'estacion_codigo'
+  | 'fecha_inicio'
+  | 'fecha_fin'
+  | 'precipitacion_mm'
+  | 'intensidad_mm_h'
+
+export type ColumnMapping = Record<SystemImportField, string>
+
+export type RawImportRow = Record<string, unknown>
+
+export interface ParsedImportRow {
+  rowIndex: number
+  raw: RawImportRow
+  estacionCodigo: string
+  estacionId?: string
+  estacionNombre?: string
+  fechaInicio: string
+  fechaFin: string
+  duracion_h?: number
+  precipitacion_mm?: number
+  intensidad_mm_h?: number
+  isValid: boolean
+  errors: string[]
+}
+
+export interface ImportResult {
+  totalProcesadas: number
+  importadas: number
+  omitidas: number
+  fechaImportacion: string
+}

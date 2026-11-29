@@ -3,7 +3,15 @@
 //   apiClient.get<T>('/api/v1/...')  ·  apiClient.post / .put / .delete
 // sin tocar los hooks ni los componentes.
 
-import type { Estacion, EventoLluvia, RegistroDiario, PrecipDiaria, ParcelaOption } from '../types'
+import type {
+  Estacion,
+  EventoLluvia,
+  RegistroDiario,
+  PrecipDiaria,
+  ParcelaOption,
+  ParsedImportRow,
+  ImportResult,
+} from '../types'
 import type { EstacionFormData, EventoLluviaFormData } from '../schemas'
 
 const delay = (ms = 500) => new Promise<void>((r) => setTimeout(r, ms))
@@ -356,4 +364,33 @@ export async function crearEventoLluvia(data: EventoLluviaFormData): Promise<Eve
 
   EVENTOS_DB = [nuevo, ...EVENTOS_DB]
   return nuevo
+}
+
+export async function importRainfallEvents(
+  rows: ParsedImportRow[],
+  totalProcesadas: number,
+): Promise<ImportResult> {
+  await delay(900)
+  const validas = rows.filter((r) => r.isValid && r.estacionId && r.estacionNombre)
+
+  const nuevosEventos: EventoLluvia[] = validas.map((r, idx) => ({
+    id: `evt-imp-${Date.now()}-${idx}`,
+    estacionId: r.estacionId!,
+    estacionNombre: r.estacionNombre!,
+    fechaInicio: r.fechaInicio,
+    fechaFin: r.fechaFin,
+    duracion_h: r.duracion_h ?? 1,
+    precipitacion_mm: r.precipitacion_mm ?? 0,
+    intensidadMax_mmh: r.intensidad_mm_h ?? 0,
+    fuente: 'medido',
+  }))
+
+  EVENTOS_DB = [...nuevosEventos, ...EVENTOS_DB]
+
+  return {
+    totalProcesadas,
+    importadas: nuevosEventos.length,
+    omitidas: totalProcesadas - nuevosEventos.length,
+    fechaImportacion: new Date().toISOString(),
+  }
 }

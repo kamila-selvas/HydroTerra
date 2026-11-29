@@ -10,8 +10,10 @@ import {
   getRegistros,
   generarPrecipitacionReciente,
   crearEventoLluvia,
+  importRainfallEvents,
 } from '../services/rainfallService'
 import type { EstacionFormData, EventoLluviaFormData } from '../schemas'
+import type { ParsedImportRow } from '../types'
 
 // ─── Query keys ───────────────────────────────────────────────────────────────
 
@@ -119,6 +121,23 @@ export function useCrearEvento() {
   return useMutation({
     mutationFn: (data: EventoLluviaFormData) => crearEventoLluvia(data),
     onSuccess: () => qc.invalidateQueries({ queryKey: stationKeys.eventosAll() }),
+  })
+}
+
+export function useImportRainfallEvents() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({
+      rows,
+      totalProcesadas,
+    }: {
+      rows: ParsedImportRow[]
+      totalProcesadas: number
+    }) => importRainfallEvents(rows, totalProcesadas),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: stationKeys.eventosAll() })
+      qc.invalidateQueries({ queryKey: stationKeys.all })
+    },
   })
 }
 

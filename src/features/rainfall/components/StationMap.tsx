@@ -97,6 +97,7 @@ export function StationMap({
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef<Map<string, maplibregl.Marker>>(new Map())
   const popupRef = useRef<maplibregl.Popup | null>(null)
+  const hasFittedInitialRef = useRef(false)
   const [mapReady, setMapReady] = useState(false)
 
   // ── Inicializar mapa ──────────────────────────────────────────────────────
@@ -127,8 +128,22 @@ export function StationMap({
       popupRef.current?.remove()
       map.remove()
       mapRef.current = null
+      hasFittedInitialRef.current = false
     }
   }, [])
+
+  // ── Ajustar vista inicial para mostrar todas las estaciones ────────────────
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || hasFittedInitialRef.current || stations.length === 0) {
+      return
+    }
+    const bounds = new maplibregl.LngLatBounds()
+    stations.forEach((s) => {
+      bounds.extend([s.coordenadas.lng, s.coordenadas.lat])
+    })
+    mapRef.current.fitBounds(bounds, { padding: 50, maxZoom: 12, duration: 0 })
+    hasFittedInitialRef.current = true
+  }, [mapReady, stations])
 
   // ── Redibujar marcadores cuando cambian stations o selectedId ─────────────
   useEffect(() => {

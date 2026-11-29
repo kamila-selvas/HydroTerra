@@ -1,180 +1,221 @@
-import { Upload, FileSpreadsheet, FileText, AlertTriangle } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/ui/card'
-import { Button } from '@/shared/ui/button'
-import { Badge } from '@/shared/ui/badge'
+import { useState, useMemo, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Lock } from 'lucide-react'
+import { toast } from 'sonner'
 import { useRole } from '@/shared/hooks/useRole'
+import { useStations, useImportRainfallEvents } from '../hooks/useStations'
+import {
+  autoSuggestMapping,
+  parseRainfallFile,
+  validateImportRows,
+} from '../lib/importParser'
+import { ImportStepper } from '../components/ImportStepper'
+import { ImportStepUpload } from '../components/ImportStepUpload'
+import { ImportStepMapping } from '../components/ImportStepMapping'
+import { ImportStepPreview } from '../components/ImportStepPreview'
+import { ImportStepConfirm } from '../components/ImportStepConfirm'
+import type {
+  ColumnMapping,
+  ImportResult,
+  RawImportRow,
+  SystemImportField,
+} from '../types'
 
-type FileStatus = 'idle' | 'reading' | 'preview' | 'uploading' | 'done' | 'error'
+const EMPTY_MAPPING: ColumnMapping = {
+  estacion_codigo: '',
+  fecha_inicio: '',
+  fecha_fin: '',
+  precipitacion_mm: '',
+  intensidad_mm_h: '',
+}
 
 export function ImportarPage() {
-  const { canWrite } = useRole()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [status, setStatus] = useState<FileStatus>('idle')
-  const [fileName, setFileName] = useState<string | null>(null)
-  const [rowCount, setRowCount] = useState(0)
+  const navigate = useNavigate()
+  const { role, canWrite } = useRole()
+  const { data: estaciones = [] } = useStations()
+  const importMutation = useImportRainfallEvents()
 
-  const handleFile = (file: File) => {
-    setFileName(file.name)
-    setStatus('reading')
-    setTimeout(() => {
-      setRowCount(Math.floor(80 + Math.random() * 200))
-      setStatus('preview')
-    }, 800)
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [headers, setHeaders] = useState<string[]>([])
+  const [rawRows, setRawRows] = useState<RawImportRow[]>([])
+  const [isParsing, setIsParsing] = useState(false)
+  const [parseError, setParseError] = useState<string | null>(null)
+
+  const [mapping, setMapping] = useState<ColumnMapping>(EMPTY_MAPPING)
+  const [onlyValid, setOnlyValid] = useState(true)
+
+  const [progress, setProgress] = useState(0)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [importResult, setImportResult] = useState<ImportResult | null>(null)
+
+  const validatedRows = useMemo(() => {
+    if (step < 3 || rawRows.length === 0) return []
+    return validateImportRows(rawRows, mapping, estaciones)
+  }, [step, rawRows, mapping, estaciones])
+
+  // Simular avance de barra de progreso durante la mutación
+  useEffect(() => {
+    if (!importMutation.isPending) return
+    setProgress(15)
+    const timer = setInterval(() => {
+      setProgress((prev) => (prev < 90 ? prev + 15 : prev))
+    }, 180)
+    return () => clearInterval(timer)
+  }, [importMutation.isPending])
+
+  const handleFileSelected = async (file: File) => {
+    setSelectedFile(file)
+    setParseError(null)
+    setIsParsing(true)
+    try {
+      const parsed = await parseRainfallFile(file)
+      setHeaders(parsed.headers)
+      setRawRows(parsed.rows)
+      setMapping(autoSuggestMapping(parsed.headers))
+      toast.success('Archivo leído correctamente', {
+        description: `${parsed.rows.length} filas y ${parsed.headers.length} columnas detectadas.`,
+      })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No se pudo leer el archivo.'
+      setHeaders([])
+      setRawRows([])
+      setParseError(msg)
+      toast.error('Error al leer archivo', { description: msg })
+    } finally {
+      setIsParsing(false)
+    }
   }
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    const file = e.dataTransfer.files[0]
-    if (file) handleFile(file)
+  const handleChangeMapping = (field: SystemImportField, header: string) => {
+    setMapping((prev) => ({ ...prev, [field]: header }))
   }
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) handleFile(file)
+  const handleAutoSuggest = () => {
+    setMapping(autoSuggestMapping(headers))
+    toast.info('Columnas auto-sugeridas por nombre')
   }
 
-  const handleImport = () => {
-    setStatus('uploading')
-    setTimeout(() => setStatus('done'), 1200)
+  const handleConfirmImport = async () => {
+    setStep(4)
+    setUploadError(null)
+    setImportResult(null)
+    setProgress(10)
+
+    const rowsToSend = onlyValid
+      ? validatedRows.filter((r) => r.isValid)
+      : validatedRows
+
+    try {
+      const res = await importMutation.mutateAsync({
+        rows: rowsToSend,
+        totalProcesadas: validatedRows.length,
+      })
+      setProgress(100)
+      setImportResult(res)
+      toast.success(`${res.importadas} eventos importados`, {
+        description:
+          res.omitidas > 0
+            ? `${res.omitidas} filas con error fueron omitidas.`
+            : 'Todos los registros se guardaron como datos medidos.',
+      })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error al importar eventos.'
+      setUploadError(msg)
+      toast.error('Error en la importación', { description: msg })
+    }
+  }
+
+  const handleReset = () => {
+    setStep(1)
+    setSelectedFile(null)
+    setHeaders([])
+    setRawRows([])
+    setParseError(null)
+    setMapping(EMPTY_MAPPING)
+    setOnlyValid(true)
+    setProgress(0)
+    setUploadError(null)
+    setImportResult(null)
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="space-y-6 max-w-5xl">
       <div>
         <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
           Importar Datos de Lluvia
         </h2>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Carga masiva desde CSV o Excel · RF-04
+          Carga masiva de eventos desde CSV o Excel · RF-04
         </p>
       </div>
 
       {!canWrite && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          Tu rol no tiene permisos para importar datos. Contacta a un técnico o administrador.
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
+        >
+          <Lock className="h-4 w-4 mt-0.5 shrink-0" />
+          <div>
+            <p className="font-semibold">Modo solo lectura (rol: {role})</p>
+            <p className="text-xs mt-0.5 opacity-90">
+              Tu perfil actual no tiene permisos para importar archivos. Contacta a un técnico o
+              administrador.
+            </p>
+          </div>
         </div>
       )}
 
-      {/* Drop zone */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <Upload className="h-4 w-4" /> Cargar archivo
-          </CardTitle>
-          <CardDescription>Formatos aceptados: CSV, XLS, XLSX (máx. 10 MB)</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div
-            onDrop={handleDrop}
-            onDragOver={(e) => e.preventDefault()}
-            onClick={() => canWrite && inputRef.current?.click()}
-            className={`
-              border-2 border-dashed rounded-lg p-10 text-center cursor-pointer transition-colors
-              ${canWrite
-                ? 'border-blue-200 hover:border-primary hover:bg-blue-50 dark:hover:bg-blue-900/10'
-                : 'border-gray-200 opacity-60 cursor-not-allowed'
-              }
-            `}
-          >
-            <div className="flex justify-center gap-4 mb-3">
-              <FileSpreadsheet className="h-10 w-10 text-green-500 opacity-70" />
-              <FileText className="h-10 w-10 text-blue-400 opacity-70" />
-            </div>
-            <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
-              {status === 'idle' ? 'Arrastra tu archivo aquí o haz clic para seleccionar' : fileName}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">CSV · XLS · XLSX</p>
-          </div>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".csv,.xls,.xlsx"
-            className="hidden"
-            onChange={handleInputChange}
+      <ImportStepper currentStep={step} />
+
+      <div className={!canWrite ? 'opacity-65 pointer-events-none select-none' : undefined}>
+        {step === 1 && (
+          <ImportStepUpload
             disabled={!canWrite}
+            isParsing={isParsing}
+            parseError={parseError}
+            selectedFile={selectedFile}
+            detectedRowsCount={rawRows.length}
+            detectedHeadersCount={headers.length}
+            onFileSelected={handleFileSelected}
+            onNext={() => setStep(2)}
           />
+        )}
 
-          {/* Estado */}
-          {status === 'reading' && (
-            <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
-              <div className="h-4 w-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-              Leyendo archivo…
-            </div>
-          )}
-          {status === 'preview' && (
-            <div className="mt-4 rounded-md border p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">{fileName}</span>
-                <Badge variant="medido">{rowCount} filas detectadas</Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Vista previa disponible. Revisa la estructura antes de importar.
-              </p>
-              <div className="overflow-x-auto rounded border">
-                <table className="w-full text-xs">
-                  <thead className="bg-muted/50">
-                    <tr>
-                      {['fecha', 'estacion_id', 'precipitacion_mm', 'intensidad_mmh', 'fuente'].map((col) => (
-                        <th key={col} className="px-3 py-2 text-left font-medium text-muted-foreground">{col}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Array.from({ length: 3 }).map((_, i) => (
-                      <tr key={i} className="border-t">
-                        <td className="px-3 py-1.5">{`${15 + i}/09/2024`}</td>
-                        <td className="px-3 py-1.5">CHIS-00{i + 1}</td>
-                        <td className="px-3 py-1.5">{(10 + i * 5.3).toFixed(1)}</td>
-                        <td className="px-3 py-1.5">{(5 + i * 2.1).toFixed(1)}</td>
-                        <td className="px-3 py-1.5">medido</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <Button onClick={handleImport} disabled={!canWrite} size="sm">
-                Confirmar importación
-              </Button>
-            </div>
-          )}
-          {status === 'uploading' && (
-            <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground animate-pulse">
-              <div className="h-4 w-4 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-              Importando registros…
-            </div>
-          )}
-          {status === 'done' && (
-            <div className="mt-4 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-              ✓ {rowCount} registros importados correctamente.
-            </div>
-          )}
-          {status === 'error' && (
-            <div className="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-              ✗ Error al importar. Revisa el formato del archivo.
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        {step === 2 && (
+          <ImportStepMapping
+            headers={headers}
+            sampleRow={rawRows[0]}
+            mapping={mapping}
+            onChangeMapping={handleChangeMapping}
+            onAutoSuggest={handleAutoSuggest}
+            onBack={() => setStep(1)}
+            onNext={() => setStep(3)}
+          />
+        )}
 
-      {/* Plantillas */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Plantillas de importación</CardTitle>
-          <CardDescription>Descarga la plantilla correspondiente para evitar errores de formato.</CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-3">
-          <Button variant="outline" size="sm" className="gap-2">
-            <FileSpreadsheet className="h-4 w-4 text-green-600" />
-            Plantilla Excel (.xlsx)
-          </Button>
-          <Button variant="outline" size="sm" className="gap-2">
-            <FileText className="h-4 w-4 text-blue-500" />
-            Plantilla CSV
-          </Button>
-        </CardContent>
-      </Card>
+        {step === 3 && (
+          <ImportStepPreview
+            rows={validatedRows}
+            onlyValid={onlyValid}
+            onToggleOnlyValid={setOnlyValid}
+            onBack={() => setStep(2)}
+            onConfirm={handleConfirmImport}
+            disabled={!canWrite || importMutation.isPending}
+          />
+        )}
+
+        {step === 4 && (
+          <ImportStepConfirm
+            progress={progress}
+            isUploading={importMutation.isPending}
+            error={uploadError}
+            result={importResult}
+            onGoToHistory={() => navigate('/lluvias/historial')}
+            onReset={handleReset}
+          />
+        )}
+      </div>
     </div>
   )
 }
