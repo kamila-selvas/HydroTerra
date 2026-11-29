@@ -1,65 +1,20 @@
 // ─── Mock service – Rainfall ───────────────────────────────────────────────────
-// Cuando el backend esté listo, reemplaza las funciones mock por:
-//   apiClient.get<T>('/api/v1/estaciones')
-// sin tocar los componentes que consumen estos hooks.
+// Cuando el backend esté listo, reemplaza cada función mock por:
+//   apiClient.get<T>('/api/v1/...')  ·  apiClient.post / .put / .delete
+// sin tocar los hooks ni los componentes.
 
-import type { Estacion, EventoLluvia, RegistroDiario } from '../types'
+import type { Estacion, EventoLluvia, RegistroDiario, PrecipDiaria } from '../types'
+import type { EstacionFormData } from '../schemas'
 
-const delay = (ms = 600) => new Promise((r) => setTimeout(r, ms))
+const delay = (ms = 500) => new Promise<void>((r) => setTimeout(r, ms))
 
-export const MOCK_ESTACIONES: Estacion[] = [
+// ─── 8 estaciones en Chiapas ──────────────────────────────────────────────────
+
+let ESTACIONES_DB: Estacion[] = [
   {
     id: 'est-001',
-    nombre: 'Estación Cintalapa',
+    nombre: 'Tuxtla Gutiérrez – Centro',
     clave: 'CHIS-001',
-    municipio: 'Cintalapa de Figueroa',
-    estado: 'Chiapas',
-    coordenadas: { lat: 16.6861, lng: -93.7191 },
-    altitud_m: 620,
-    activa: true,
-    operador: 'CONAGUA',
-    fechaInstalacion: '2010-03-15',
-  },
-  {
-    id: 'est-002',
-    nombre: 'Estación Jiquipilas',
-    clave: 'CHIS-002',
-    municipio: 'Jiquipilas',
-    estado: 'Chiapas',
-    coordenadas: { lat: 16.6494, lng: -93.5805 },
-    altitud_m: 540,
-    activa: true,
-    operador: 'IMTA',
-    fechaInstalacion: '2012-07-20',
-  },
-  {
-    id: 'est-003',
-    nombre: 'Estación Ocozocuautla',
-    clave: 'CHIS-003',
-    municipio: 'Ocozocuautla de Espinosa',
-    estado: 'Chiapas',
-    coordenadas: { lat: 16.7667, lng: -93.3667 },
-    altitud_m: 710,
-    activa: false,
-    operador: 'CONAGUA',
-    fechaInstalacion: '2008-01-10',
-  },
-  {
-    id: 'est-004',
-    nombre: 'Estación San Cristóbal',
-    clave: 'CHIS-004',
-    municipio: 'San Cristóbal de las Casas',
-    estado: 'Chiapas',
-    coordenadas: { lat: 16.7370, lng: -92.6376 },
-    altitud_m: 2163,
-    activa: true,
-    operador: 'CONAGUA',
-    fechaInstalacion: '2005-05-01',
-  },
-  {
-    id: 'est-005',
-    nombre: 'Estación Tuxtla Gutiérrez',
-    clave: 'CHIS-005',
     municipio: 'Tuxtla Gutiérrez',
     estado: 'Chiapas',
     coordenadas: { lat: 16.7516, lng: -93.1156 },
@@ -67,78 +22,181 @@ export const MOCK_ESTACIONES: Estacion[] = [
     activa: true,
     operador: 'SMN',
     fechaInstalacion: '2001-11-30',
+    descripcion: 'Estación principal de la capital. Datos cada 10 minutos.',
+    ultimaLectura: '2024-11-29T14:50:00',
+    ultimaPrecipitacion_mm: 0.0,
+  },
+  {
+    id: 'est-002',
+    nombre: 'San Cristóbal de las Casas',
+    clave: 'CHIS-002',
+    municipio: 'San Cristóbal de las Casas',
+    estado: 'Chiapas',
+    coordenadas: { lat: 16.7370, lng: -92.6376 },
+    altitud_m: 2163,
+    activa: true,
+    operador: 'CONAGUA',
+    fechaInstalacion: '2005-05-01',
+    descripcion: 'Los Altos de Chiapas. Alta precipitación en temporada de lluvias.',
+    ultimaLectura: '2024-11-29T14:30:00',
+    ultimaPrecipitacion_mm: 3.2,
+  },
+  {
+    id: 'est-003',
+    nombre: 'Tapachula – Puerto Madero',
+    clave: 'CHIS-003',
+    municipio: 'Tapachula',
+    estado: 'Chiapas',
+    coordenadas: { lat: 14.9057, lng: -92.2621 },
+    altitud_m: 170,
+    activa: true,
+    operador: 'IMTA',
+    fechaInstalacion: '2010-07-15',
+    descripcion: 'Costa del Pacífico, zona tropical húmeda. Mayor precipitación anual del estado.',
+    ultimaLectura: '2024-11-29T15:00:00',
+    ultimaPrecipitacion_mm: 12.4,
+  },
+  {
+    id: 'est-004',
+    nombre: 'Palenque – Zona Arqueológica',
+    clave: 'CHIS-004',
+    municipio: 'Palenque',
+    estado: 'Chiapas',
+    coordenadas: { lat: 17.5069, lng: -91.9823 },
+    altitud_m: 60,
+    activa: true,
+    operador: 'CONAGUA',
+    fechaInstalacion: '2008-03-20',
+    descripcion: 'Selva Lacandona, zona norte. Clima cálido húmedo.',
+    ultimaLectura: '2024-11-29T14:00:00',
+    ultimaPrecipitacion_mm: 8.6,
+  },
+  {
+    id: 'est-005',
+    nombre: 'Comitán de Domínguez',
+    clave: 'CHIS-005',
+    municipio: 'Comitán de Domínguez',
+    estado: 'Chiapas',
+    coordenadas: { lat: 16.2522, lng: -92.1328 },
+    altitud_m: 1630,
+    activa: true,
+    operador: 'CONAGUA',
+    fechaInstalacion: '2007-09-10',
+    descripcion: 'Altiplano Central. Frontera con Guatemala.',
+    ultimaLectura: '2024-11-29T13:45:00',
+    ultimaPrecipitacion_mm: 1.0,
+  },
+  {
+    id: 'est-006',
+    nombre: 'Arriaga – Valle del Pacífico',
+    clave: 'CHIS-006',
+    municipio: 'Arriaga',
+    estado: 'Chiapas',
+    coordenadas: { lat: 16.2342, lng: -93.9008 },
+    altitud_m: 20,
+    activa: false,
+    operador: 'CONAGUA',
+    fechaInstalacion: '2003-04-05',
+    descripcion: 'Estación inactiva por mantenimiento. Costa Pacífico poniente.',
+    ultimaLectura: '2024-10-15T08:00:00',
+    ultimaPrecipitacion_mm: 0.0,
+  },
+  {
+    id: 'est-007',
+    nombre: 'Ocosingo – Cañadas',
+    clave: 'CHIS-007',
+    municipio: 'Ocosingo',
+    estado: 'Chiapas',
+    coordenadas: { lat: 16.9074, lng: -92.0952 },
+    altitud_m: 940,
+    activa: true,
+    operador: 'IMTA',
+    fechaInstalacion: '2012-11-01',
+    descripcion: 'Centro-oriente, zona de cañadas. Alta biodiversidad.',
+    ultimaLectura: '2024-11-29T14:20:00',
+    ultimaPrecipitacion_mm: 5.8,
+  },
+  {
+    id: 'est-008',
+    nombre: 'Tonalá – Llanura Costera',
+    clave: 'CHIS-008',
+    municipio: 'Tonalá',
+    estado: 'Chiapas',
+    coordenadas: { lat: 16.0978, lng: -93.7566 },
+    altitud_m: 20,
+    activa: true,
+    operador: 'SMN',
+    fechaInstalacion: '2015-02-14',
+    descripcion: 'Llanura costera del Pacífico poniente. Monitoreo de ciclones tropicales.',
+    ultimaLectura: '2024-11-29T15:10:00',
+    ultimaPrecipitacion_mm: 0.4,
   },
 ]
+
+// ─── Generador de historial diario (14 días) ───────────────────────────────────
+
+function seedRng(estId: string): () => number {
+  let h = estId.split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 0)
+  return () => {
+    h = (Math.imul(48271, h)) | 0
+    return (h >>> 0) / 0xffffffff
+  }
+}
+
+export function generarPrecipitacionReciente(estacionId: string, dias = 14): PrecipDiaria[] {
+  const rng = seedRng(estacionId)
+  const hoy = new Date('2024-11-29')
+  return Array.from({ length: dias }, (_, i) => {
+    const d = new Date(hoy)
+    d.setDate(d.getDate() - (dias - 1 - i))
+    const raw = rng() * rng() * 30     // distribución log-normal aproximada
+    return {
+      fecha: d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }),
+      mm: parseFloat(raw.toFixed(1)),
+    }
+  })
+}
+
+// ─── Eventos de lluvia ────────────────────────────────────────────────────────
 
 export const MOCK_EVENTOS: EventoLluvia[] = [
   {
-    id: 'evt-001',
-    estacionId: 'est-001',
-    estacionNombre: 'Cintalapa',
-    fechaInicio: '2024-09-15T14:00:00',
-    fechaFin: '2024-09-15T20:30:00',
-    duracion_h: 6.5,
-    precipitacion_mm: 42.3,
-    intensidadMax_mmh: 18.6,
-    fuente: 'medido',
+    id: 'evt-001', estacionId: 'est-001', estacionNombre: 'Tuxtla Gutiérrez',
+    fechaInicio: '2024-09-15T14:00:00', fechaFin: '2024-09-15T20:30:00',
+    duracion_h: 6.5, precipitacion_mm: 42.3, intensidadMax_mmh: 18.6, fuente: 'medido',
   },
   {
-    id: 'evt-002',
-    estacionId: 'est-002',
-    estacionNombre: 'Jiquipilas',
-    fechaInicio: '2024-09-20T08:00:00',
-    fechaFin: '2024-09-20T16:00:00',
-    duracion_h: 8.0,
-    precipitacion_mm: 67.8,
-    intensidadMax_mmh: 24.1,
-    fuente: 'medido',
+    id: 'evt-002', estacionId: 'est-002', estacionNombre: 'San Cristóbal',
+    fechaInicio: '2024-09-20T08:00:00', fechaFin: '2024-09-20T16:00:00',
+    duracion_h: 8.0, precipitacion_mm: 67.8, intensidadMax_mmh: 24.1, fuente: 'medido',
   },
   {
-    id: 'evt-003',
-    estacionId: 'est-003',
-    estacionNombre: 'Ocozocuautla',
-    fechaInicio: '2024-10-02T18:00:00',
-    fechaFin: '2024-10-03T02:00:00',
-    duracion_h: 8.0,
-    precipitacion_mm: 89.5,
-    intensidadMax_mmh: 32.4,
-    fuente: 'estimado',
+    id: 'evt-003', estacionId: 'est-003', estacionNombre: 'Tapachula',
+    fechaInicio: '2024-10-02T18:00:00', fechaFin: '2024-10-03T02:00:00',
+    duracion_h: 8.0, precipitacion_mm: 89.5, intensidadMax_mmh: 32.4, fuente: 'estimado',
   },
   {
-    id: 'evt-004',
-    estacionId: 'est-004',
-    estacionNombre: 'San Cristóbal',
-    fechaInicio: '2024-10-10T10:00:00',
-    fechaFin: '2024-10-10T18:30:00',
-    duracion_h: 8.5,
-    precipitacion_mm: 55.2,
-    intensidadMax_mmh: 15.8,
-    fuente: 'medido',
+    id: 'evt-004', estacionId: 'est-004', estacionNombre: 'Palenque',
+    fechaInicio: '2024-10-10T10:00:00', fechaFin: '2024-10-10T18:30:00',
+    duracion_h: 8.5, precipitacion_mm: 55.2, intensidadMax_mmh: 15.8, fuente: 'medido',
   },
   {
-    id: 'evt-005',
-    estacionId: 'est-005',
-    estacionNombre: 'Tuxtla Gutiérrez',
-    fechaInicio: '2024-11-01T12:00:00',
-    fechaFin: '2024-11-01T17:30:00',
-    duracion_h: 5.5,
-    precipitacion_mm: 28.9,
-    intensidadMax_mmh: 11.3,
-    fuente: 'estimado',
+    id: 'evt-005', estacionId: 'est-007', estacionNombre: 'Ocosingo',
+    fechaInicio: '2024-11-01T12:00:00', fechaFin: '2024-11-01T17:30:00',
+    duracion_h: 5.5, precipitacion_mm: 28.9, intensidadMax_mmh: 11.3, fuente: 'estimado',
   },
 ]
 
-// Genera registros diarios de ejemplo para un año
+// ─── Generador de registros diarios ──────────────────────────────────────────
+
 function generarRegistrosDiarios(): RegistroDiario[] {
   const registros: RegistroDiario[] = []
-  const estaciones = MOCK_ESTACIONES.slice(0, 3)
   const fechaBase = new Date('2024-01-01')
   for (let d = 0; d < 365; d++) {
     const fecha = new Date(fechaBase)
     fecha.setDate(fecha.getDate() + d)
-    for (const est of estaciones) {
-      // Lluvia estacional: mayor en verano/otoño (meses 5-10)
-      const mes = fecha.getMonth()
+    const mes = fecha.getMonth()
+    for (const est of ESTACIONES_DB.slice(0, 4)) {
       const lluviaMes = mes >= 4 && mes <= 9 ? Math.random() * 25 : Math.random() * 5
       if (lluviaMes > 0.5) {
         registros.push({
@@ -159,19 +217,74 @@ function generarRegistrosDiarios(): RegistroDiario[] {
 
 export const MOCK_REGISTROS = generarRegistrosDiarios()
 
-// ─── Funciones de servicio (swappable por fetch) ───────────────────────────────
+// ─── API simulada (swappable) ─────────────────────────────────────────────────
 
 export async function getEstaciones(): Promise<Estacion[]> {
   await delay()
   // return apiClient.get<Estacion[]>('/api/v1/estaciones')
-  return MOCK_ESTACIONES
+  return [...ESTACIONES_DB]
 }
 
 export async function getEstacion(id: string): Promise<Estacion> {
-  await delay()
-  const est = MOCK_ESTACIONES.find((e) => e.id === id)
+  await delay(300)
+  const est = ESTACIONES_DB.find((e) => e.id === id)
   if (!est) throw new Error(`Estación ${id} no encontrada`)
-  return est
+  return { ...est }
+}
+
+export async function crearEstacion(data: EstacionFormData): Promise<Estacion> {
+  await delay(700)
+  const nueva: Estacion = {
+    id: `est-${Date.now()}`,
+    nombre: data.nombre,
+    clave: data.clave,
+    municipio: data.municipio,
+    estado: data.estado,
+    coordenadas: { lat: data.lat, lng: data.lng },
+    altitud_m: data.altitud_m,
+    activa: true,
+    operador: data.operador,
+    fechaInstalacion: new Date().toISOString().split('T')[0],
+    descripcion: data.descripcion,
+    ultimaLectura: undefined,
+    ultimaPrecipitacion_mm: undefined,
+  }
+  ESTACIONES_DB = [...ESTACIONES_DB, nueva]
+  return nueva
+}
+
+export async function actualizarEstacion(
+  id: string,
+  data: Partial<EstacionFormData>,
+): Promise<Estacion> {
+  await delay(600)
+  ESTACIONES_DB = ESTACIONES_DB.map((e) =>
+    e.id !== id
+      ? e
+      : {
+          ...e,
+          nombre: data.nombre ?? e.nombre,
+          clave: data.clave ?? e.clave,
+          municipio: data.municipio ?? e.municipio,
+          estado: data.estado ?? e.estado,
+          coordenadas: {
+            lat: data.lat ?? e.coordenadas.lat,
+            lng: data.lng ?? e.coordenadas.lng,
+          },
+          altitud_m: data.altitud_m ?? e.altitud_m,
+          operador: data.operador ?? e.operador,
+          descripcion: data.descripcion ?? e.descripcion,
+        },
+  )
+  return getEstacion(id)
+}
+
+export async function desactivarEstacion(id: string): Promise<Estacion> {
+  await delay(400)
+  ESTACIONES_DB = ESTACIONES_DB.map((e) =>
+    e.id === id ? { ...e, activa: false } : e,
+  )
+  return getEstacion(id)
 }
 
 export async function getEventos(filtros?: {
@@ -181,22 +294,16 @@ export async function getEventos(filtros?: {
 }): Promise<EventoLluvia[]> {
   await delay()
   let eventos = [...MOCK_EVENTOS]
-  if (filtros?.estacionId) {
-    eventos = eventos.filter((e) => e.estacionId === filtros.estacionId)
-  }
+  if (filtros?.estacionId) eventos = eventos.filter((e) => e.estacionId === filtros.estacionId)
   return eventos
 }
 
 export async function getRegistros(filtros?: {
   estacionId?: string
-  desde?: string
-  hasta?: string
 }): Promise<RegistroDiario[]> {
   await delay()
   let regs = [...MOCK_REGISTROS]
-  if (filtros?.estacionId) {
-    regs = regs.filter((r) => r.estacionId === filtros.estacionId)
-  }
+  if (filtros?.estacionId) regs = regs.filter((r) => r.estacionId === filtros.estacionId)
   return regs.slice(0, 500)
 }
 

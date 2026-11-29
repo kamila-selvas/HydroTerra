@@ -11,7 +11,10 @@ export interface Estacion {
   altitud_m: number
   activa: boolean
   operador: string
-  fechaInstalacion: string // ISO
+  fechaInstalacion: string        // ISO date
+  descripcion?: string
+  ultimaLectura?: string          // ISO datetime
+  ultimaPrecipitacion_mm?: number
 }
 
 export interface EventoLluvia {
@@ -29,10 +32,16 @@ export interface EventoLluvia {
 export interface RegistroDiario {
   id: string
   estacionId: string
-  fecha: string         // ISO
+  fecha: string         // ISO date
   precipitacion_mm: number
   temperatura_max_c?: number
   temperatura_min_c?: number
   humedad_pct?: number
   fuente: DataSource
+}
+
+/** Punto de la mini-gráfica: precipitación por día */
+export interface PrecipDiaria {
+  fecha: string   // 'dd/mm'
+  mm: number
 }
