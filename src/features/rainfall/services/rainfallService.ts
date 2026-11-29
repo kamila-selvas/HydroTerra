@@ -3,8 +3,8 @@
 //   apiClient.get<T>('/api/v1/...')  ·  apiClient.post / .put / .delete
 // sin tocar los hooks ni los componentes.
 
-import type { Estacion, EventoLluvia, RegistroDiario, PrecipDiaria } from '../types'
-import type { EstacionFormData } from '../schemas'
+import type { Estacion, EventoLluvia, RegistroDiario, PrecipDiaria, ParcelaOption } from '../types'
+import type { EstacionFormData, EventoLluviaFormData } from '../schemas'
 
 const delay = (ms = 500) => new Promise<void>((r) => setTimeout(r, ms))
 
@@ -157,33 +157,45 @@ export function generarPrecipitacionReciente(estacionId: string, dias = 14): Pre
   })
 }
 
+// ─── Parcelas de referencia (opcional en registro) ────────────────────────────
+
+export const MOCK_PARCELAS: ParcelaOption[] = [
+  { id: 'par-001', nombre: 'Parcela Norte – Maíz', municipio: 'Cintalapa' },
+  { id: 'par-002', nombre: 'Parcela Sur – Frijol', municipio: 'Jiquipilas' },
+  { id: 'par-003', nombre: 'Parcela Los Altos – Café', municipio: 'San Cristóbal' },
+  { id: 'par-004', nombre: 'Parcela Costa – Pastizal', municipio: 'Tapachula' },
+]
+
 // ─── Eventos de lluvia ────────────────────────────────────────────────────────
 
-export const MOCK_EVENTOS: EventoLluvia[] = [
+let EVENTOS_DB: EventoLluvia[] = [
   {
-    id: 'evt-001', estacionId: 'est-001', estacionNombre: 'Tuxtla Gutiérrez',
-    fechaInicio: '2024-09-15T14:00:00', fechaFin: '2024-09-15T20:30:00',
-    duracion_h: 6.5, precipitacion_mm: 42.3, intensidadMax_mmh: 18.6, fuente: 'medido',
+    id: 'evt-005', estacionId: 'est-007', estacionNombre: 'Ocosingo – Cañadas',
+    fechaInicio: '2024-11-01T12:00:00', fechaFin: '2024-11-01T17:30:00',
+    duracion_h: 5.5, precipitacion_mm: 28.9, intensidadMax_mmh: 11.3, fuente: 'estimado',
   },
   {
-    id: 'evt-002', estacionId: 'est-002', estacionNombre: 'San Cristóbal',
-    fechaInicio: '2024-09-20T08:00:00', fechaFin: '2024-09-20T16:00:00',
-    duracion_h: 8.0, precipitacion_mm: 67.8, intensidadMax_mmh: 24.1, fuente: 'medido',
-  },
-  {
-    id: 'evt-003', estacionId: 'est-003', estacionNombre: 'Tapachula',
-    fechaInicio: '2024-10-02T18:00:00', fechaFin: '2024-10-03T02:00:00',
-    duracion_h: 8.0, precipitacion_mm: 89.5, intensidadMax_mmh: 32.4, fuente: 'estimado',
-  },
-  {
-    id: 'evt-004', estacionId: 'est-004', estacionNombre: 'Palenque',
+    id: 'evt-004', estacionId: 'est-004', estacionNombre: 'Palenque – Zona Arqueológica',
+    parcelaId: 'par-004', parcelaNombre: 'Parcela Costa – Pastizal',
     fechaInicio: '2024-10-10T10:00:00', fechaFin: '2024-10-10T18:30:00',
     duracion_h: 8.5, precipitacion_mm: 55.2, intensidadMax_mmh: 15.8, fuente: 'medido',
   },
   {
-    id: 'evt-005', estacionId: 'est-007', estacionNombre: 'Ocosingo',
-    fechaInicio: '2024-11-01T12:00:00', fechaFin: '2024-11-01T17:30:00',
-    duracion_h: 5.5, precipitacion_mm: 28.9, intensidadMax_mmh: 11.3, fuente: 'estimado',
+    id: 'evt-003', estacionId: 'est-003', estacionNombre: 'Tapachula – Puerto Madero',
+    fechaInicio: '2024-10-02T18:00:00', fechaFin: '2024-10-03T02:00:00',
+    duracion_h: 8.0, precipitacion_mm: 89.5, intensidadMax_mmh: 32.4, fuente: 'estimado',
+  },
+  {
+    id: 'evt-002', estacionId: 'est-002', estacionNombre: 'San Cristóbal de las Casas',
+    parcelaId: 'par-003', parcelaNombre: 'Parcela Los Altos – Café',
+    fechaInicio: '2024-09-20T08:00:00', fechaFin: '2024-09-20T16:00:00',
+    duracion_h: 8.0, precipitacion_mm: 67.8, intensidadMax_mmh: 24.1, fuente: 'medido',
+  },
+  {
+    id: 'evt-001', estacionId: 'est-001', estacionNombre: 'Tuxtla Gutiérrez – Centro',
+    parcelaId: 'par-001', parcelaNombre: 'Parcela Norte – Maíz',
+    fechaInicio: '2024-09-15T14:00:00', fechaFin: '2024-09-15T20:30:00',
+    duracion_h: 6.5, precipitacion_mm: 42.3, intensidadMax_mmh: 18.6, fuente: 'medido',
   },
 ]
 
@@ -287,14 +299,21 @@ export async function desactivarEstacion(id: string): Promise<Estacion> {
   return getEstacion(id)
 }
 
+export async function getParcelas(): Promise<ParcelaOption[]> {
+  await delay(200)
+  return [...MOCK_PARCELAS]
+}
+
 export async function getEventos(filtros?: {
   estacionId?: string
   desde?: string
   hasta?: string
+  limit?: number
 }): Promise<EventoLluvia[]> {
   await delay()
-  let eventos = [...MOCK_EVENTOS]
+  let eventos = [...EVENTOS_DB]
   if (filtros?.estacionId) eventos = eventos.filter((e) => e.estacionId === filtros.estacionId)
+  if (filtros?.limit) eventos = eventos.slice(0, filtros.limit)
   return eventos
 }
 
@@ -307,9 +326,34 @@ export async function getRegistros(filtros?: {
   return regs.slice(0, 500)
 }
 
-export async function crearEventoLluvia(
-  data: Omit<EventoLluvia, 'id'>,
-): Promise<EventoLluvia> {
-  await delay(800)
-  return { ...data, id: `evt-${Date.now()}` }
+export async function crearEventoLluvia(data: EventoLluviaFormData): Promise<EventoLluvia> {
+  await delay(600)
+  const estacion = ESTACIONES_DB.find((e) => e.id === data.estacionId)
+  if (!estacion) throw new Error('Estación seleccionada no encontrada')
+
+  const parcela = data.parcelaId
+    ? MOCK_PARCELAS.find((p) => p.id === data.parcelaId)
+    : undefined
+
+  const msDiff =
+    new Date(data.fechaFin).getTime() - new Date(data.fechaInicio).getTime()
+  const duracion_h = parseFloat((msDiff / (1000 * 60 * 60)).toFixed(2))
+
+  const nuevo: EventoLluvia = {
+    id: `evt-${Date.now()}`,
+    estacionId: estacion.id,
+    estacionNombre: estacion.nombre,
+    parcelaId: parcela?.id,
+    parcelaNombre: parcela?.nombre,
+    fechaInicio: data.fechaInicio,
+    fechaFin: data.fechaFin,
+    duracion_h,
+    precipitacion_mm: data.precipitacion_mm,
+    intensidadMax_mmh: data.intensidadMax_mmh,
+    notas: data.notas?.trim() || undefined,
+    fuente: 'medido',
+  }
+
+  EVENTOS_DB = [nuevo, ...EVENTOS_DB]
+  return nuevo
 }

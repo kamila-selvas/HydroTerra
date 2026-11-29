@@ -5,13 +5,13 @@ import {
   crearEstacion,
   actualizarEstacion,
   desactivarEstacion,
+  getParcelas,
   getEventos,
   getRegistros,
   generarPrecipitacionReciente,
   crearEventoLluvia,
 } from '../services/rainfallService'
-import type { EstacionFormData } from '../schemas'
-import type { EventoLluvia } from '../types'
+import type { EstacionFormData, EventoLluviaFormData } from '../schemas'
 
 // ─── Query keys ───────────────────────────────────────────────────────────────
 
@@ -20,7 +20,9 @@ export const stationKeys = {
   lists: () => [...stationKeys.all, 'list'] as const,
   detail: (id: string) => [...stationKeys.all, 'detail', id] as const,
   history: (id: string) => [...stationKeys.all, 'history', id] as const,
-  eventos: (filtros?: object) => [...stationKeys.all, 'eventos', filtros] as const,
+  parcelas: () => [...stationKeys.all, 'parcelas'] as const,
+  eventosAll: () => [...stationKeys.all, 'eventos'] as const,
+  eventos: (filtros?: object) => [...stationKeys.eventosAll(), filtros] as const,
   registros: (filtros?: object) => [...stationKeys.all, 'registros', filtros] as const,
 }
 
@@ -53,7 +55,19 @@ export function useStationHistory(estacionId: string, dias = 14) {
   })
 }
 
-export function useEventos(filtros?: { estacionId?: string; desde?: string; hasta?: string }) {
+export function useParcelas() {
+  return useQuery({
+    queryKey: stationKeys.parcelas(),
+    queryFn: getParcelas,
+  })
+}
+
+export function useEventos(filtros?: {
+  estacionId?: string
+  desde?: string
+  hasta?: string
+  limit?: number
+}) {
   return useQuery({
     queryKey: stationKeys.eventos(filtros),
     queryFn: () => getEventos(filtros),
@@ -103,8 +117,8 @@ export function useDeactivateStation() {
 export function useCrearEvento() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (data: Omit<EventoLluvia, 'id'>) => crearEventoLluvia(data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: stationKeys.eventos() }),
+    mutationFn: (data: EventoLluviaFormData) => crearEventoLluvia(data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: stationKeys.eventosAll() }),
   })
 }
 

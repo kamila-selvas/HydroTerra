@@ -21,12 +21,21 @@ export interface EventoLluvia {
   id: string
   estacionId: string
   estacionNombre: string
+  parcelaId?: string
+  parcelaNombre?: string
   fechaInicio: string   // ISO
   fechaFin: string      // ISO
   duracion_h: number
   precipitacion_mm: number
   intensidadMax_mmh: number
+  notas?: string
   fuente: DataSource
+}
+
+export interface ParcelaOption {
+  id: string
+  nombre: string
+  municipio: string
 }
 
 export interface RegistroDiario {
