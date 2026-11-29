@@ -47,6 +47,24 @@ function buildFeatureCollection(parcels: Parcel[], activeId: string | null) {
   };
 }
 
+function buildVertexCollection(parcels: Parcel[], activeId: string | null) {
+  const active = parcels.find((p) => p.id === activeId) ?? parcels[0];
+  if (!active) {
+    return { type: 'FeatureCollection' as const, features: [] };
+  }
+  const ring = active.geometry.coordinates[0];
+  const unique = ring.length > 1 ? ring.slice(0, -1) : ring;
+  return {
+    type: 'FeatureCollection' as const,
+    features: unique.map(([lng, lat], idx) => ({
+      type: 'Feature' as const,
+      id: `${active.id}-v-${idx}`,
+      properties: { label: `P${idx + 1}` },
+      geometry: { type: 'Point' as const, coordinates: [lng, lat] },
+    })),
+  };
+}
+
 export function ParcelExplorerPage() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
@@ -62,8 +80,10 @@ export function ParcelExplorerPage() {
   const parcelsRef = useRef<Parcel[]>(parcels);
   const activeIdRef = useRef<string | null>(activeParcelId);
 
-  // Corrección solicitada: abrir inicialmente la pestaña Ficha en el explorador
-  const [drawerOpen, setDrawerOpen] = useState(true);
+  // Abre inicialmente la pestaña Ficha en escritorio (>=1024px) sin tapar el mapa en móvil/tablet
+  const [drawerOpen, setDrawerOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+  );
   const [drawerTab, setDrawerTab] = useState<DrawerTab>('ficha');
   const [tableMode, setTableMode] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -130,6 +150,28 @@ export function ParcelExplorerPage() {
         },
       });
     }
+
+    const vc = buildVertexCollection(parcelsRef.current, activeIdRef.current);
+    if (!map.getSource('parcel-vertices-source')) {
+      map.addSource('parcel-vertices-source', { type: 'geojson', data: vc });
+    } else {
+      const vSrc = map.getSource('parcel-vertices-source') as maplibregl.GeoJSONSource;
+      vSrc.setData(vc);
+    }
+
+    if (!map.getLayer('parcel-vertices-circle')) {
+      map.addLayer({
+        id: 'parcel-vertices-circle',
+        type: 'circle',
+        source: 'parcel-vertices-source',
+        paint: {
+          'circle-radius': 5,
+          'circle-color': '#FFFFFF',
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': '#0369A1',
+        },
+      });
+    }
   }
 
   // Inicializar instancia real de MapLibre GL JS
@@ -169,6 +211,10 @@ export function ParcelExplorerPage() {
 
     map.on('mousemove', (e) => {
       setCursorCoords({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+    });
+
+    map.on('click', () => {
+      setSearchOpen(false);
     });
 
     map.on('click', 'parcels-fill', (e) => {

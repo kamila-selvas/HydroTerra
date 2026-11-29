@@ -82,6 +82,7 @@ export class MapboxDrawAdapter {
   private onCreateBound: (() => void) | null = null;
   private onUpdateBound: (() => void) | null = null;
   private onDeleteBound: (() => void) | null = null;
+  private onMapClickBound: (() => void) | null = null;
 
   mount(map: MapLibreMap, callbacks: DrawingAdapterCallbacks): void {
     this.map = map;
@@ -110,13 +111,22 @@ export class MapboxDrawAdapter {
       callbacks.onVerticesChange(vertices);
     };
 
+    // Actualiza conteo de vértices y validación en vivo durante cada clic en modo dibujo
+    const onMapClick = () => {
+      if (this.draw?.getMode() === 'draw_polygon') {
+        setTimeout(sync, 0);
+      }
+    };
+
     this.onCreateBound = sync;
     this.onUpdateBound = sync;
     this.onDeleteBound = sync;
+    this.onMapClickBound = onMapClick;
 
     map.on('draw.create', this.onCreateBound);
     map.on('draw.update', this.onUpdateBound);
     map.on('draw.delete', this.onDeleteBound);
+    map.on('click', this.onMapClickBound);
   }
 
   setVertices(vertices: [number, number][]): void {
@@ -179,6 +189,9 @@ export class MapboxDrawAdapter {
       this.map.off('draw.create', this.onCreateBound);
       this.map.off('draw.update', this.onUpdateBound);
       this.map.off('draw.delete', this.onDeleteBound);
+    }
+    if (this.map && this.onMapClickBound) {
+      this.map.off('click', this.onMapClickBound);
     }
     if (this.map && this.draw) {
       try {

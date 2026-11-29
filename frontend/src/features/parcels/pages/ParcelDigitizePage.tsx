@@ -212,16 +212,10 @@ export function ParcelDigitizePage({ mode }: { mode: 'new' | 'edit' }) {
   }
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[1fr_460px]">
-      {/* Lienzo MapLibre + Mapbox GL Draw */}
-      <div className="relative min-h-[300px] bg-slate-200">
-        <div
-          ref={mapContainerRef}
-          className="h-full w-full"
-          aria-label="Mapa de digitalización de parcela"
-        />
-
-        <div className="absolute left-3 top-3 z-20 max-w-[440px] rounded-md border border-border-subtle bg-surface-card p-3 shadow-md">
+    <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[1fr_460px] lg:overflow-hidden">
+      {/* Lienzo MapLibre + Mapbox GL Draw (barra arriba del mapa en móvil/tablet para no taparlo) */}
+      <div className="relative flex min-h-[340px] flex-col bg-slate-200 lg:block lg:min-h-0">
+        <div className="z-20 border-b border-border-subtle bg-surface-card p-3 lg:absolute lg:left-3 lg:top-3 lg:max-w-[440px] lg:rounded-md lg:border lg:shadow-md">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-brand-forest">
               {mode === 'edit' ? 'Edición de linderos 2D' : 'Delimitación de polígono 2D'}
@@ -269,6 +263,12 @@ export function ParcelDigitizePage({ mode }: { mode: 'new' | 'edit' }) {
             </Button>
           </div>
         </div>
+
+        <div
+          ref={mapContainerRef}
+          className="min-h-[260px] flex-1 lg:h-full lg:w-full"
+          aria-label="Mapa de digitalización de parcela"
+        />
 
         {drawRuntimeError && (
           <div

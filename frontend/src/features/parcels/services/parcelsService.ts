@@ -261,4 +261,54 @@ export const parcelsService = {
     }
     await httpRequest<void>(`/api/v1/parcels/${parcelId}`, { method: 'DELETE' });
   },
+
+  async reassignProducer(
+    parcelId: string,
+    producerId: string,
+    author: UserProfile,
+  ): Promise<Parcel> {
+    if (ENV_CONFIG.useMocks) {
+      await new Promise((r) => setTimeout(r, 100));
+      const idx = mockDb.parcels.findIndex((p) => p.id === parcelId);
+      if (idx === -1) throw new Error('Parcela no encontrada.');
+      const producer = mockDb.users.find((u) => u.id === producerId);
+      if (!producer) throw new Error('Productor seleccionado no encontrado.');
+
+      const prevProducerName = mockDb.parcels[idx].producerName;
+      mockDb.parcels[idx] = {
+        ...mockDb.parcels[idx],
+        producerId: producer.id,
+        producerName: producer.fullName,
+        updatedAt: new Date().toISOString(),
+      };
+
+      // Actualizar asignaciones en el usuario destino
+      if (!producer.assignedParcelIds.includes(parcelId)) {
+        producer.assignedParcelIds = [...producer.assignedParcelIds, parcelId];
+      }
+
+      mockDb.history.unshift({
+        id: `hist-${Date.now()}`,
+        parcelId,
+        timestamp: new Date().toISOString(),
+        authorName: author.fullName,
+        authorRoleLabel: getRoleLabel(author.role),
+        action: 'Reasignación administrativa de productor',
+        summary: 'Actualización de titularidad en el adaptador local.',
+        changes: [
+          {
+            field: 'Productor asignado',
+            previousValue: prevProducerName,
+            newValue: producer.fullName,
+          },
+        ],
+      });
+      return structuredClone(mockDb.parcels[idx]);
+    }
+
+    return httpRequest<Parcel>(`/api/v1/admin/parcels/${parcelId}/producer`, {
+      method: 'PATCH',
+      body: JSON.stringify({ producerId }),
+    });
+  },
 };

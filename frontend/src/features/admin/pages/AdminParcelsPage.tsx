@@ -1,24 +1,37 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { ProvenanceBadge } from '@/shared/components/Badge';
 import { Button } from '@/shared/components/Button';
-import { Input } from '@/shared/components/FormControls';
-import { ConfirmDialog } from '@/shared/components/Modal';
+import { FormField, Input, Select } from '@/shared/components/FormControls';
+import { ConfirmDialog, Modal } from '@/shared/components/Modal';
 import { DemoModeBanner, EmptyState } from '@/shared/components/StateFeedback';
-import { useDeleteParcelMutation, useParcelsQuery } from '@/features/parcels/hooks/useParcels';
+import { adminService } from '@/features/admin/services/adminService';
+import {
+  useDeleteParcelMutation,
+  useParcelsQuery,
+  useReassignProducerMutation,
+} from '@/features/parcels/hooks/useParcels';
 import { useUiStore } from '@/shared/stores/useUiStore';
 import type { Parcel } from '@/shared/types/domain.types';
 
 export function AdminParcelsPage() {
   const navigate = useNavigate();
   const { data: parcels = [] } = useParcelsQuery();
+  const { data: users = [] } = useQuery({
+    queryKey: ['admin-users'],
+    queryFn: () => adminService.listUsers(),
+  });
   const deleteMutation = useDeleteParcelMutation();
+  const reassignMutation = useReassignProducerMutation();
   const setActiveParcelId = useUiStore((s) => s.setActiveParcelId);
   const addToast = useUiStore((s) => s.addToast);
 
   const [search, setSearch] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Parcel | null>(null);
+  const [reassignTarget, setReassignTarget] = useState<Parcel | null>(null);
+  const [selectedProducerId, setSelectedProducerId] = useState('');
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -126,6 +139,16 @@ export function AdminParcelsPage() {
                             Editar
                           </Button>
                           <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setReassignTarget(p);
+                              setSelectedProducerId(p.producerId);
+                            }}
+                          >
+                            Reasignar
+                          </Button>
+                          <Button
                             variant="danger-outline"
                             size="sm"
                             onClick={() => setDeleteTarget(p)}
@@ -142,6 +165,51 @@ export function AdminParcelsPage() {
           )}
         </div>
       </div>
+
+      <Modal
+        open={Boolean(reassignTarget)}
+        onOpenChange={(open) => {
+          if (!open) setReassignTarget(null);
+        }}
+        title="Reasignar productor de parcela"
+        description={reassignTarget?.name}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setReassignTarget(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!selectedProducerId || reassignMutation.isPending}
+              onClick={async () => {
+                if (!reassignTarget) return;
+                await reassignMutation.mutateAsync({
+                  parcelId: reassignTarget.id,
+                  producerId: selectedProducerId,
+                });
+                setReassignTarget(null);
+                addToast('Productor reasignado en el adaptador local.', 'success');
+              }}
+            >
+              Guardar asignación
+            </Button>
+          </>
+        }
+      >
+        <FormField label="Nuevo productor o responsable" htmlFor="reassign-producer-select">
+          <Select
+            id="reassign-producer-select"
+            value={selectedProducerId}
+            onChange={(e) => setSelectedProducerId(e.target.value)}
+          >
+            {users.map((u) => (
+              <option key={u.id} value={u.id}>
+                {u.fullName} ({u.email})
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      </Modal>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

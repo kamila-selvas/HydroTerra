@@ -239,6 +239,20 @@ export function AgronomyFormPanel({
               </label>
             ))}
           </div>
+          {form.surfaceConditions.includes('otras') && (
+            <FormField
+              label="Especificar otras coberturas superficiales"
+              htmlFor="agro-other-surface"
+            >
+              <Input
+                id="agro-other-surface"
+                value={form.otherSurfaceCondition ?? ''}
+                onChange={(e) => updateField('otherSurfaceCondition', e.target.value)}
+                placeholder="Ej. acochado plástico, rocas expuestas, drenes revestidos..."
+                disabled={!canEdit}
+              />
+            </FormField>
+          )}
         </div>
       </fieldset>
 

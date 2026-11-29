@@ -79,3 +79,18 @@ export function useDeleteParcelMutation() {
     },
   });
 }
+
+export function useReassignProducerMutation() {
+  const queryClient = useQueryClient();
+  const user = useAuthStore((s) => s.user);
+  return useMutation({
+    mutationFn: ({ parcelId, producerId }: { parcelId: string; producerId: string }) => {
+      if (!user) throw new Error('Sesión requerida.');
+      return parcelsService.reassignProducer(parcelId, producerId, user);
+    },
+    onSuccess: (_, vars) => {
+      void queryClient.invalidateQueries({ queryKey: PARCELS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['parcel-history', vars.parcelId] });
+    },
+  });
+}
