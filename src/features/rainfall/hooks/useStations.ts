@@ -11,9 +11,12 @@ import {
   generarPrecipitacionReciente,
   crearEventoLluvia,
   importRainfallEvents,
+  getRainfallHistory,
+  actualizarEventoLluvia,
+  eliminarEventoLluvia,
 } from '../services/rainfallService'
 import type { EstacionFormData, EventoLluviaFormData } from '../schemas'
-import type { ParsedImportRow } from '../types'
+import type { ParsedImportRow, RainfallHistoryFilters } from '../types'
 
 // ─── Query keys ───────────────────────────────────────────────────────────────
 
@@ -138,6 +141,30 @@ export function useImportRainfallEvents() {
       qc.invalidateQueries({ queryKey: stationKeys.eventosAll() })
       qc.invalidateQueries({ queryKey: stationKeys.all })
     },
+  })
+}
+
+export function useRainfallHistory(filters: RainfallHistoryFilters) {
+  return useQuery({
+    queryKey: [...stationKeys.eventosAll(), 'history', filters] as const,
+    queryFn: () => getRainfallHistory(filters),
+  })
+}
+
+export function useUpdateEvento() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, data }: { id: string; data: EventoLluviaFormData }) =>
+      actualizarEventoLluvia(id, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: stationKeys.eventosAll() }),
+  })
+}
+
+export function useDeleteEvento() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => eliminarEventoLluvia(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: stationKeys.eventosAll() }),
   })
 }
 

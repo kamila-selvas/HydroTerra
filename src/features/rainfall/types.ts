@@ -89,3 +89,36 @@ export interface ImportResult {
   omitidas: number
   fechaImportacion: string
 }
+
+// ─── Tipos de historial y análisis (RF-04) ────────────────────────────────────
+
+export type AgrupacionPeriodo = 'dia' | 'mes' | 'anio'
+
+export interface RainfallHistoryFilters {
+  estacionId?: string
+  parcelaId?: string
+  desde?: string
+  hasta?: string
+  agrupacion: AgrupacionPeriodo
+}
+
+export interface RainfallHistorySeriesItem {
+  periodo: string
+  sortKey: string
+  precipitacion_mm: number
+  intensidadMax_mmh: number
+  eventosCount: number
+}
+
+export interface RainfallHistoryKpis {
+  precipitacionTotal_mm: number
+  totalEventos: number
+  intensidadMax_mmh: number
+  duracionPromedio_h: number
+}
+
+export interface RainfallHistoryResponse {
+  eventos: EventoLluvia[]
+  series: RainfallHistorySeriesItem[]
+  kpis: RainfallHistoryKpis
+}

@@ -1,128 +1,248 @@
-import { History, Filter } from 'lucide-react'
 import { useState } from 'react'
-import { useRegistros } from '../hooks/useRainfall'
-import { useEstaciones } from '../hooks/useRainfall'
-import { Skeleton } from '@/shared/ui/skeleton'
-import { EmptyState } from '@/shared/ui/empty-state'
+import { AlertTriangle, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import {
+  useStations,
+  useParcelas,
+  useRainfallHistory,
+  useUpdateEvento,
+  useDeleteEvento,
+} from '../hooks/useStations'
+import { HistoryFilters } from '../components/HistoryFilters'
+import { HistoryKpis } from '../components/HistoryKpis'
+import { HistoryChart } from '../components/HistoryChart'
+import { HistoryTable } from '../components/HistoryTable'
+import { EditEventoDialog } from '../components/EditEventoDialog'
 import { ErrorState } from '@/shared/ui/error-state'
-import { Badge } from '@/shared/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
-import { Select } from '@/shared/ui/select'
-import { formatDate, formatNumber } from '@/shared/lib/utils'
+import { Button } from '@/shared/ui/button'
+import { Card, CardContent } from '@/shared/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/shared/ui/dialog'
+import { useRole } from '@/shared/hooks/useRole'
+import { formatDateTime } from '@/shared/lib/utils'
+import type { EventoLluvia, RainfallHistoryFilters } from '../types'
+import type { EventoLluviaFormData } from '../schemas'
+
+const DEFAULT_FILTERS: RainfallHistoryFilters = {
+  agrupacion: 'mes',
+}
+
+function escapeCsvCell(val: string | number | undefined): string {
+  const s = String(val ?? '')
+  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
+    return `"${s.replace(/"/g, '""')}"`
+  }
+  return s
+}
 
 export function HistorialPage() {
-  const [estacionId, setEstacionId] = useState('')
-  const { data: estaciones } = useEstaciones()
+  const { canWrite } = useRole()
+  const [filters, setFilters] = useState<RainfallHistoryFilters>(DEFAULT_FILTERS)
+  const [editingEvento, setEditingEvento] = useState<EventoLluvia | null>(null)
+  const [deletingEvento, setDeletingEvento] = useState<EventoLluvia | null>(null)
+
+  const { data: estaciones = [] } = useStations()
+  const { data: parcelas = [] } = useParcelas()
   const {
-    data: registros,
+    data: historyData,
     isLoading,
     isError,
     refetch,
-  } = useRegistros(estacionId ? { estacionId } : undefined)
+  } = useRainfallHistory(filters)
+
+  const updateEvento = useUpdateEvento()
+  const deleteEvento = useDeleteEvento()
+
+  const eventos = historyData?.eventos ?? []
+  const series = historyData?.series ?? []
+  const kpis = historyData?.kpis
+
+  const handleExportCsv = () => {
+    if (!eventos.length) return
+    const headers = [
+      'id',
+      'estacion',
+      'parcela',
+      'fecha_inicio',
+      'fecha_fin',
+      'duracion_h',
+      'precipitacion_mm',
+      'intensidad_max_mmh',
+      'origen',
+    ]
+    const rows = eventos.map((e) => [
+      e.id,
+      e.estacionNombre,
+      e.parcelaNombre ?? '',
+      formatDateTime(e.fechaInicio),
+      formatDateTime(e.fechaFin),
+      e.duracion_h.toFixed(2),
+      e.precipitacion_mm.toFixed(1),
+      e.intensidadMax_mmh.toFixed(1),
+      e.fuente === 'medido' ? 'Medido' : 'Estimado por modelo',
+    ])
+
+    const csv = [
+      headers.join(','),
+      ...rows.map((r) => r.map(escapeCsvCell).join(',')),
+    ].join('\n')
+
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `historial_lluvias_chiapas_${new Date().toISOString().split('T')[0]}.csv`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+
+    toast.success('CSV exportado', {
+      description: `Se exportaron ${eventos.length} eventos filtrados.`,
+    })
+  }
+
+  const handleUpdateSubmit = async (id: string, data: EventoLluviaFormData) => {
+    try {
+      await updateEvento.mutateAsync({ id, data })
+      setEditingEvento(null)
+      toast.success('Evento actualizado correctamente')
+    } catch (err) {
+      toast.error('Error al actualizar evento', {
+        description: err instanceof Error ? err.message : undefined,
+      })
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deletingEvento) return
+    try {
+      await deleteEvento.mutateAsync(deletingEvento.id)
+      setDeletingEvento(null)
+      toast.success('Evento eliminado del historial')
+    } catch (err) {
+      toast.error('Error al eliminar evento', {
+        description: err instanceof Error ? err.message : undefined,
+      })
+    }
+  }
 
   return (
     <div className="space-y-6">
+      {/* Encabezado */}
       <div>
         <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-          Historial de Eventos
+          Historial de Eventos de Lluvia
         </h2>
         <p className="text-sm text-muted-foreground mt-0.5">
-          Registros diarios históricos de precipitación · RF-04
+          Análisis histórico, series temporales y gestión de registros en Chiapas · RF-04
         </p>
       </div>
 
       {/* Filtros */}
-      <Card>
-        <CardContent className="p-4 flex flex-wrap items-center gap-3">
-          <Filter className="h-4 w-4 text-muted-foreground" />
-          <Select
-            value={estacionId}
-            onChange={(e) => setEstacionId(e.target.value)}
-            className="w-56"
-          >
-            <option value="">Todas las estaciones</option>
-            {estaciones?.map((e) => (
-              <option key={e.id} value={e.id}>{e.nombre}</option>
-            ))}
-          </Select>
-        </CardContent>
-      </Card>
+      <HistoryFilters
+        filters={filters}
+        estaciones={estaciones}
+        parcelas={parcelas}
+        hasFilteredEvents={eventos.length > 0}
+        onChange={setFilters}
+        onReset={() => setFilters(DEFAULT_FILTERS)}
+        onExportCsv={handleExportCsv}
+      />
 
-      {/* Tabla historial */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <History className="h-4 w-4" /> Registros diarios
-            {registros && (
-              <span className="ml-auto text-xs font-normal text-muted-foreground">
-                {registros.length} registros
-              </span>
-            )}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-6 space-y-3">
-              {Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} className="h-9 w-full" />
-              ))}
-            </div>
-          ) : isError ? (
-            <ErrorState retry={() => refetch()} />
-          ) : !registros?.length ? (
-            <EmptyState
-              title="Sin registros en el periodo"
-              description="Ajusta los filtros o importa datos históricos."
+      {isError ? (
+        <Card>
+          <CardContent className="pt-6">
+            <ErrorState
+              title="Error al cargar historial"
+              message="No se pudieron obtener los eventos de lluvia."
+              retry={() => refetch()}
             />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b bg-muted/40">
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Fecha</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Estación</th>
-                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">Precip. (mm)</th>
-                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">T. máx (°C)</th>
-                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">T. mín (°C)</th>
-                    <th className="text-right px-4 py-3 font-medium text-muted-foreground">Humedad (%)</th>
-                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">Fuente</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {registros.slice(0, 100).map((reg) => (
-                    <tr key={reg.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-2.5">{formatDate(reg.fecha)}</td>
-                      <td className="px-4 py-2.5 text-muted-foreground text-xs">{reg.estacionId}</td>
-                      <td className="px-4 py-2.5 text-right font-semibold text-primary-700">
-                        {formatNumber(reg.precipitacion_mm, 1)}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        {reg.temperatura_max_c ? formatNumber(reg.temperatura_max_c, 1) : '—'}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        {reg.temperatura_min_c ? formatNumber(reg.temperatura_min_c, 1) : '—'}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        {reg.humedad_pct ? formatNumber(reg.humedad_pct, 0) + ' %' : '—'}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <Badge variant={reg.fuente === 'medido' ? 'medido' : 'estimado'}>
-                          {reg.fuente === 'medido' ? 'Medido' : 'Estimado por modelo'}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {registros.length > 100 && (
-                <p className="px-4 py-3 text-xs text-muted-foreground border-t">
-                  Mostrando 100 de {registros.length} registros.
-                </p>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {/* 4 KPIs */}
+          <HistoryKpis kpis={kpis} isLoading={isLoading} />
+
+          {/* Gráfica Recharts */}
+          <HistoryChart
+            series={series}
+            agrupacion={filters.agrupacion}
+            isLoading={isLoading}
+          />
+
+          {/* Tabla paginada */}
+          <HistoryTable
+            eventos={eventos}
+            isLoading={isLoading}
+            canWrite={canWrite}
+            onEdit={setEditingEvento}
+            onDelete={setDeletingEvento}
+          />
+        </>
+      )}
+
+      {/* Dialog Editar evento */}
+      <EditEventoDialog
+        evento={editingEvento}
+        estaciones={estaciones}
+        parcelas={parcelas}
+        isSubmitting={updateEvento.isPending}
+        onClose={() => setEditingEvento(null)}
+        onSubmit={handleUpdateSubmit}
+      />
+
+      {/* Dialog Confirmar eliminación */}
+      <Dialog
+        open={!!deletingEvento}
+        onOpenChange={(open) => !open && setDeletingEvento(null)}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="h-5 w-5" />
+              Eliminar evento de lluvia
+            </DialogTitle>
+            <DialogDescription>
+              ¿Confirmas que deseas eliminar el evento de{' '}
+              <span className="font-semibold text-foreground">
+                {deletingEvento?.estacionNombre}
+              </span>{' '}
+              ({deletingEvento ? formatDateTime(deletingEvento.fechaInicio) : ''},{' '}
+              {deletingEvento?.precipitacion_mm.toFixed(1)} mm)? Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDeletingEvento(null)}
+              disabled={deleteEvento.isPending}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={handleConfirmDelete}
+              disabled={deleteEvento.isPending}
+              className="gap-2"
+            >
+              {deleteEvento.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              Eliminar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

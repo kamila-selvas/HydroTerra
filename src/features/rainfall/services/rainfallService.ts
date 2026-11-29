@@ -11,6 +11,9 @@ import type {
   ParcelaOption,
   ParsedImportRow,
   ImportResult,
+  RainfallHistoryFilters,
+  RainfallHistoryResponse,
+  RainfallHistorySeriesItem,
 } from '../types'
 import type { EstacionFormData, EventoLluviaFormData } from '../schemas'
 
@@ -176,7 +179,7 @@ export const MOCK_PARCELAS: ParcelaOption[] = [
 
 // ─── Eventos de lluvia ────────────────────────────────────────────────────────
 
-let EVENTOS_DB: EventoLluvia[] = [
+const EVENTOS_BASE: EventoLluvia[] = [
   {
     id: 'evt-005', estacionId: 'est-007', estacionNombre: 'Ocosingo – Cañadas',
     fechaInicio: '2024-11-01T12:00:00', fechaFin: '2024-11-01T17:30:00',
@@ -206,6 +209,67 @@ let EVENTOS_DB: EventoLluvia[] = [
     duracion_h: 6.5, precipitacion_mm: 42.3, intensidadMax_mmh: 18.6, fuente: 'medido',
   },
 ]
+
+function generarEventosHistoricosChiapas(): EventoLluvia[] {
+  const rng = seedRng('chiapas-2-years-2023-2024')
+  const generados: EventoLluvia[] = []
+  const estacionesActivas = ESTACIONES_DB.filter((e) => e.activa)
+
+  // 2 años: 2023-01 a 2024-11
+  for (let year = 2023; year <= 2024; year++) {
+    const maxMonth = year === 2024 ? 10 : 11
+    for (let month = 0; month <= maxMonth; month++) {
+      // Temporada de lluvias en Chiapas: mayo (4) a octubre (9)
+      const isRainySeason = month >= 4 && month <= 9
+      const eventsInMonth = isRainySeason
+        ? 7 + Math.floor(rng() * 6)
+        : 1 + Math.floor(rng() * 3)
+
+      for (let i = 0; i < eventsInMonth; i++) {
+        const est = estacionesActivas[Math.floor(rng() * estacionesActivas.length)]
+        const assignParcela = rng() > 0.35
+        const parcela = assignParcela
+          ? MOCK_PARCELAS[Math.floor(rng() * MOCK_PARCELAS.length)]
+          : undefined
+
+        const day = 1 + Math.floor(rng() * 27)
+        const startHour = 6 + Math.floor(rng() * 14)
+        const duracion_h = parseFloat(
+          ((isRainySeason ? 2.5 : 1.0) + rng() * (isRainySeason ? 7.5 : 3.5)).toFixed(2),
+        )
+
+        const start = new Date(year, month, day, startHour, 0, 0)
+        const end = new Date(start.getTime() + duracion_h * 3600 * 1000)
+
+        const baseRain = isRainySeason ? 18 + rng() * 78 : 3 + rng() * 18
+        const precipitacion_mm = parseFloat(baseRain.toFixed(1))
+        const intensidadMax_mmh = parseFloat(
+          ((precipitacion_mm / duracion_h) * (1.2 + rng() * 1.1)).toFixed(1),
+        )
+
+        generados.push({
+          id: `evt-hist-${year}-${month}-${i}`,
+          estacionId: est.id,
+          estacionNombre: est.nombre,
+          parcelaId: parcela?.id,
+          parcelaNombre: parcela?.nombre,
+          fechaInicio: start.toISOString(),
+          fechaFin: end.toISOString(),
+          duracion_h,
+          precipitacion_mm,
+          intensidadMax_mmh,
+          fuente: rng() > 0.22 ? 'medido' : 'estimado',
+        })
+      }
+    }
+  }
+
+  return [...EVENTOS_BASE, ...generados].sort(
+    (a, b) => new Date(b.fechaInicio).getTime() - new Date(a.fechaInicio).getTime(),
+  )
+}
+
+let EVENTOS_DB: EventoLluvia[] = generarEventosHistoricosChiapas()
 
 // ─── Generador de registros diarios ──────────────────────────────────────────
 
@@ -393,4 +457,136 @@ export async function importRainfallEvents(
     omitidas: totalProcesadas - nuevosEventos.length,
     fechaImportacion: new Date().toISOString(),
   }
+}
+
+export async function getRainfallHistory(
+  filters: RainfallHistoryFilters,
+): Promise<RainfallHistoryResponse> {
+  await delay(450)
+
+  const desdeTs = filters.desde ? new Date(`${filters.desde}T00:00:00`).getTime() : null
+  const hastaTs = filters.hasta ? new Date(`${filters.hasta}T23:59:59`).getTime() : null
+
+  const eventos = EVENTOS_DB.filter((evt) => {
+    if (filters.estacionId && evt.estacionId !== filters.estacionId) return false
+    if (filters.parcelaId && evt.parcelaId !== filters.parcelaId) return false
+    const ts = new Date(evt.fechaInicio).getTime()
+    if (desdeTs !== null && ts < desdeTs) return false
+    if (hastaTs !== null && ts > hastaTs) return false
+    return true
+  })
+
+  const totalEventos = eventos.length
+  const precipitacionTotal_mm = parseFloat(
+    eventos.reduce((acc, e) => acc + e.precipitacion_mm, 0).toFixed(1),
+  )
+  const intensidadMax_mmh =
+    totalEventos > 0
+      ? parseFloat(Math.max(...eventos.map((e) => e.intensidadMax_mmh)).toFixed(1))
+      : 0
+  const duracionPromedio_h =
+    totalEventos > 0
+      ? parseFloat(
+          (eventos.reduce((acc, e) => acc + e.duracion_h, 0) / totalEventos).toFixed(2),
+        )
+      : 0
+
+  const buckets = new Map<string, RainfallHistorySeriesItem>()
+
+  for (const evt of eventos) {
+    const d = new Date(evt.fechaInicio)
+    const year = d.getFullYear()
+    const month = String(d.getMonth() + 1).padStart(2, '0')
+    const day = String(d.getDate()).padStart(2, '0')
+
+    let sortKey = ''
+    let periodo = ''
+
+    if (filters.agrupacion === 'dia') {
+      sortKey = `${year}-${month}-${day}`
+      periodo = `${day}/${month}/${year}`
+    } else if (filters.agrupacion === 'mes') {
+      sortKey = `${year}-${month}`
+      periodo = `${month}/${year}`
+    } else {
+      sortKey = `${year}`
+      periodo = `${year}`
+    }
+
+    const prev = buckets.get(sortKey)
+    if (!prev) {
+      buckets.set(sortKey, {
+        periodo,
+        sortKey,
+        precipitacion_mm: parseFloat(evt.precipitacion_mm.toFixed(1)),
+        intensidadMax_mmh: parseFloat(evt.intensidadMax_mmh.toFixed(1)),
+        eventosCount: 1,
+      })
+    } else {
+      prev.precipitacion_mm = parseFloat((prev.precipitacion_mm + evt.precipitacion_mm).toFixed(1))
+      prev.intensidadMax_mmh = parseFloat(
+        Math.max(prev.intensidadMax_mmh, evt.intensidadMax_mmh).toFixed(1),
+      )
+      prev.eventosCount += 1
+    }
+  }
+
+  const series = Array.from(buckets.values()).sort((a, b) =>
+    a.sortKey.localeCompare(b.sortKey),
+  )
+
+  return {
+    eventos,
+    series,
+    kpis: {
+      precipitacionTotal_mm,
+      totalEventos,
+      intensidadMax_mmh,
+      duracionPromedio_h,
+    },
+  }
+}
+
+export async function actualizarEventoLluvia(
+  id: string,
+  data: EventoLluviaFormData,
+): Promise<EventoLluvia> {
+  await delay(500)
+  const estacion = ESTACIONES_DB.find((e) => e.id === data.estacionId)
+  if (!estacion) throw new Error('Estación seleccionada no encontrada')
+
+  const parcela = data.parcelaId
+    ? MOCK_PARCELAS.find((p) => p.id === data.parcelaId)
+    : undefined
+
+  const msDiff =
+    new Date(data.fechaFin).getTime() - new Date(data.fechaInicio).getTime()
+  const duracion_h = parseFloat((msDiff / (1000 * 60 * 60)).toFixed(2))
+
+  let updated: EventoLluvia | undefined
+  EVENTOS_DB = EVENTOS_DB.map((evt) => {
+    if (evt.id !== id) return evt
+    updated = {
+      ...evt,
+      estacionId: estacion.id,
+      estacionNombre: estacion.nombre,
+      parcelaId: parcela?.id,
+      parcelaNombre: parcela?.nombre,
+      fechaInicio: data.fechaInicio,
+      fechaFin: data.fechaFin,
+      duracion_h,
+      precipitacion_mm: data.precipitacion_mm,
+      intensidadMax_mmh: data.intensidadMax_mmh,
+      notas: data.notas?.trim() || undefined,
+    }
+    return updated
+  })
+
+  if (!updated) throw new Error(`Evento ${id} no encontrado`)
+  return updated
+}
+
+export async function eliminarEventoLluvia(id: string): Promise<void> {
+  await delay(400)
+  EVENTOS_DB = EVENTOS_DB.filter((evt) => evt.id !== id)
 }
