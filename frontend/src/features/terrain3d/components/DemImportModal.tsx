@@ -102,12 +102,16 @@ export function DemImportModal({
             (máx. 150 MB).
           </p>
           <div className="mt-3">
+            <label htmlFor="dem-file-upload-input" className="sr-only">
+              Seleccionar archivo DEM local para validación de formato
+            </label>
             <input
               ref={inputRef}
               id="dem-file-upload-input"
               data-testid="dem-file-upload-input"
               type="file"
               accept=".tif,.tiff,.asc,.dem,.hgt,.geojson,.json"
+              aria-label="Seleccionar archivo DEM local para validación de formato"
               onChange={(e) => void handleFileChange(e)}
               className="sr-only"
             />

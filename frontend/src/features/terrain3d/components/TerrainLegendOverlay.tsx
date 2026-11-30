@@ -51,7 +51,7 @@ export function TerrainLegendOverlay({
   }
 
   return (
-    <div className="pointer-events-auto w-[256px] max-w-[calc(100vw-2rem)]">
+    <div className="pointer-events-auto w-[280px] max-w-[calc(100vw-2rem)]">
       {collapsed ? (
         <button
           type="button"

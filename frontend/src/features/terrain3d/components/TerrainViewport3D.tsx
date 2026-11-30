@@ -207,7 +207,7 @@ export function TerrainViewport3D({
       <div
         data-testid="terrain-webgl-fallback"
         role="alert"
-        className="flex h-full w-full flex-col items-center justify-center bg-surface-bg px-6 py-10 text-center"
+        className="relative z-30 flex h-full w-full flex-col items-center justify-center bg-surface-bg px-6 py-10 text-center"
       >
         <div className="max-w-lg rounded-md border border-[#D97706] bg-surface-card p-6 shadow-sm">
           <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-status-warning-bg text-status-warning">

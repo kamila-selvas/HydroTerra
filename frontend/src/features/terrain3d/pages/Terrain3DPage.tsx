@@ -141,7 +141,12 @@ export function Terrain3DPage({ hydrologyContract }: Terrain3DPageProps) {
 
       {/* Aviso obligatorio de datos demostrativos */}
       <div className="shrink-0 border-b border-border-light bg-surface-bg px-3 py-1.5 sm:px-4">
-        <DemoModeBanner message="Los modelos DEM, curvas de nivel, pendientes, vectores de flujo y zonas de convergencia son sintéticos determinísticos para demostración visual; no constituyen mediciones reales ni resultados de backend." />
+        <div className="hidden sm:block">
+          <DemoModeBanner message="Los modelos DEM, curvas de nivel, pendientes, vectores de flujo y zonas de convergencia son sintéticos determinísticos para demostración visual; no constituyen mediciones reales ni resultados de backend." />
+        </div>
+        <div className="sm:hidden">
+          <DemoModeBanner message="DEM y análisis topográfico sintéticos para demostración visual (sin backend)." />
+        </div>
       </div>
 
       {/* Área geoespacial principal */}

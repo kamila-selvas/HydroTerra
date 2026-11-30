@@ -93,7 +93,7 @@ export function getElevationColor(normalizedElevation: number): RgbTuple {
 }
 
 export function getSlopeColor(slopePct: number): RgbTuple {
-  const normalized = Math.min(1, Math.max(0, slopePct / 30));
+  const normalized = Math.min(1, Math.max(0, slopePct / 22));
   return interpolateStops(SLOPE_STOPS, normalized);
 }
 
@@ -143,12 +143,12 @@ export function getSurfaceLegendConfig(
       title: 'Pendiente del terreno',
       unit: '% (°)',
       items: [
-        { label: 'Llano', range: '0 – 3 % (0–1.7°)', color: SLOPE_CLASS_PALETTE.flat },
-        { label: 'Suave', range: '3 – 8 % (1.7–4.6°)', color: SLOPE_CLASS_PALETTE.gentle },
-        { label: 'Moderada', range: '8 – 15 % (4.6–8.5°)', color: SLOPE_CLASS_PALETTE.moderate },
+        { label: 'Llano', range: '0–3 % (0–1.7°)', color: SLOPE_CLASS_PALETTE.flat },
+        { label: 'Suave', range: '3–8 % (1.7–4.6°)', color: SLOPE_CLASS_PALETTE.gentle },
+        { label: 'Moderada', range: '8–15 % (4.6–8.5°)', color: SLOPE_CLASS_PALETTE.moderate },
         {
           label: 'Fuerte',
-          range: '15 – 25 % (8.5–14°)',
+          range: '15–25 % (8.5–14°)',
           color: SLOPE_CLASS_PALETTE.steep,
           pattern: 'diagonal',
         },
@@ -167,22 +167,22 @@ export function getSurfaceLegendConfig(
       title: 'Orientación (aspecto)',
       unit: 'azimut °',
       items: [
-        { label: 'Norte / Noreste', range: '337.5° – 67.5°', color: '#1D4ED8' },
-        { label: 'Este / Sureste', range: '67.5° – 157.5°', color: '#0D9488' },
-        { label: 'Sur / Suroeste', range: '157.5° – 247.5°', color: '#CA8A04' },
-        { label: 'Oeste / Noroeste', range: '247.5° – 337.5°', color: '#B91C1C' },
+        { label: 'N / NE', range: '337.5°–67.5°', color: '#1D4ED8' },
+        { label: 'E / SE', range: '67.5°–157.5°', color: '#0D9488' },
+        { label: 'S / SO', range: '157.5°–247.5°', color: '#CA8A04' },
+        { label: 'O / NO', range: '247.5°–337.5°', color: '#B91C1C' },
       ],
     };
   }
 
   return {
     title: 'Acumulación de flujo',
-    unit: 'índice rel.',
+    unit: 'índice',
     items: [
-      { label: 'Ladera dispersa', range: '0.00 – 0.25', color: '#E6ECEF' },
-      { label: 'Escorrentía laminar', range: '0.25 – 0.50', color: '#BAE6FD' },
-      { label: 'Flujo concentrado', range: '0.50 – 0.75', color: '#38BDF8', pattern: 'diagonal' },
-      { label: 'Cauce preferencial', range: '0.75 – 1.00', color: '#0369A1', pattern: 'cross' },
+      { label: 'Ladera dispersa', range: '0.00–0.25', color: '#E6ECEF' },
+      { label: 'Laminar', range: '0.25–0.50', color: '#BAE6FD' },
+      { label: 'Concentrado', range: '0.50–0.75', color: '#38BDF8', pattern: 'diagonal' },
+      { label: 'Cauce pref.', range: '0.75–1.00', color: '#0369A1', pattern: 'cross' },
     ],
   };
 }
