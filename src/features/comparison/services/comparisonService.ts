@@ -2,6 +2,7 @@
 // Cuando exista el backend FastAPI, reemplazar el cuerpo de cada función por
 // llamadas a `apiClient.get('/api/v1/comparativas/...')` sin tocar componentes.
 
+import { delay, relativeIso } from '@/shared/lib/utils'
 import { evaluarEscenarioEnParcela } from '../lib/hydrology'
 import type {
   CambioRutaFlujo,
@@ -12,12 +13,6 @@ import type {
   SimulacionHistorial,
   TipoComparacion,
 } from '../types'
-
-const delay = (ms = 450) => new Promise<void>((r) => setTimeout(r, ms))
-
-function relativeIso(daysAgo: number, hoursAgo = 0): string {
-  return new Date(Date.now() - (daysAgo * 24 + hoursAgo) * 3600 * 1000).toISOString()
-}
 
 function relativeDateLabel(daysAgo: number): string {
   return new Date(Date.now() - daysAgo * 24 * 3600 * 1000).toLocaleDateString('es-MX', {

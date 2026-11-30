@@ -38,17 +38,6 @@ export interface ParcelaOption {
   municipio: string
 }
 
-export interface RegistroDiario {
-  id: string
-  estacionId: string
-  fecha: string         // ISO date
-  precipitacion_mm: number
-  temperatura_max_c?: number
-  temperatura_min_c?: number
-  humedad_pct?: number
-  fuente: DataSource
-}
-
 /** Punto de la mini-gráfica: precipitación por día */
 export interface PrecipDiaria {
   fecha: string   // 'dd/mm'

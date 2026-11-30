@@ -9,7 +9,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
   })
   if (!response.ok) {
-    throw new Error(`API error ${response.status}: ${response.statusText}`)
+    throw new Error(`Error de API ${response.status}: ${response.statusText}`)
   }
   return response.json() as Promise<T>
 }

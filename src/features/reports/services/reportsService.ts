@@ -14,7 +14,7 @@ import {
 } from '@/features/comparison/services/comparisonService'
 import { evaluarEscenarioEnParcela } from '@/features/comparison/lib/hydrology'
 import { getRainfallHistory } from '@/features/rainfall/services/rainfallService'
-import { formatDate } from '@/shared/lib/utils'
+import { delay, formatDate, relativeIso } from '@/shared/lib/utils'
 import { getDefaultReportDateRange } from '../lib/reportCatalog'
 import type {
   ClasePendienteRow,
@@ -23,12 +23,6 @@ import type {
   ReportPreviewData,
   ZonaSusceptibilidadRow,
 } from '../types'
-
-const delay = (ms = 400) => new Promise<void>((r) => setTimeout(r, ms))
-
-function relativeIso(daysAgo: number, hoursAgo = 0): string {
-  return new Date(Date.now() - (daysAgo * 24 + hoursAgo) * 3600 * 1000).toISOString()
-}
 
 function buildInitialReportes(): Reporte[] {
   const { fechaInicio, fechaFin } = getDefaultReportDateRange()

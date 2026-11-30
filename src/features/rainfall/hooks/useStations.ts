@@ -7,7 +7,6 @@ import {
   desactivarEstacion,
   getParcelas,
   getEventos,
-  getRegistros,
   generarPrecipitacionReciente,
   crearEventoLluvia,
   importRainfallEvents,
@@ -28,7 +27,6 @@ export const stationKeys = {
   parcelas: () => [...stationKeys.all, 'parcelas'] as const,
   eventosAll: () => [...stationKeys.all, 'eventos'] as const,
   eventos: (filtros?: object) => [...stationKeys.eventosAll(), filtros] as const,
-  registros: (filtros?: object) => [...stationKeys.all, 'registros', filtros] as const,
 }
 
 // ─── Hooks de lectura ─────────────────────────────────────────────────────────
@@ -76,13 +74,6 @@ export function useEventos(filtros?: {
   return useQuery({
     queryKey: stationKeys.eventos(filtros),
     queryFn: () => getEventos(filtros),
-  })
-}
-
-export function useRegistros(filtros?: { estacionId?: string }) {
-  return useQuery({
-    queryKey: stationKeys.registros(filtros),
-    queryFn: () => getRegistros(filtros),
   })
 }
 
@@ -167,6 +158,3 @@ export function useDeleteEvento() {
     onSuccess: () => qc.invalidateQueries({ queryKey: stationKeys.eventosAll() }),
   })
 }
-
-// Re-exportar hooks legacy para no romper HistorialPage / RegistroPage
-export { useStations as useEstaciones }

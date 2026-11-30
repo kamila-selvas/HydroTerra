@@ -1,5 +1,6 @@
 import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
+import { downloadBlob, formatDate } from '@/shared/lib/utils'
 import type {
   ColumnMapping,
   Estacion,
@@ -346,18 +347,16 @@ export function downloadCsvTemplate(): void {
     'precipitacion_mm',
     'intensidad_mm_h',
   ]
+  const haceCincoDias = new Date(Date.now() - 5 * 24 * 3600 * 1000)
+  const haceDosDias = new Date(Date.now() - 2 * 24 * 3600 * 1000)
+  const d1 = formatDate(haceCincoDias)
+  const d2 = formatDate(haceDosDias)
+
   const sampleRows = [
-    ['CHIS-001', '15/09/2024 14:00', '15/09/2024 20:30', '42.3', '18.6'],
-    ['CHIS-002', '20/09/2024 08:00', '20/09/2024 16:00', '67.8', '24.1'],
+    ['CHIS-001', `${d1} 14:00`, `${d1} 20:30`, '42.3', '18.6'],
+    ['CHIS-002', `${d2} 08:00`, `${d2} 16:00`, '67.8', '24.1'],
   ]
   const csvContent = [headers.join(','), ...sampleRows.map((r) => r.join(','))].join('\n')
   const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'plantilla_lluvias_hydroterra.csv'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+  downloadBlob(blob, 'plantilla_lluvias_hydroterra.csv')
 }

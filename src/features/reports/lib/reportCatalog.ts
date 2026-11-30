@@ -1,3 +1,4 @@
+import { getLastYearDateRange } from '@/shared/lib/utils'
 import type { TipoReporte } from '../types'
 
 export interface ReportTypeMeta {
@@ -80,21 +81,9 @@ export function getReportTypeMeta(tipo: TipoReporte): ReportTypeMeta {
   return REPORT_TYPES.find((t) => t.id === tipo) ?? REPORT_TYPES[REPORT_TYPES.length - 1]
 }
 
-export function formatIsoDateLocal(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
 export function getDefaultReportDateRange(): { fechaInicio: string; fechaFin: string } {
-  const hoy = new Date()
-  const haceUnAnio = new Date(hoy)
-  haceUnAnio.setFullYear(haceUnAnio.getFullYear() - 1)
-  return {
-    fechaInicio: formatIsoDateLocal(haceUnAnio),
-    fechaFin: formatIsoDateLocal(hoy),
-  }
+  const { desde, hasta } = getLastYearDateRange()
+  return { fechaInicio: desde, fechaFin: hasta }
 }
 
 export function slugifyFilename(title: string): string {

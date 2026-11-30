@@ -3,10 +3,10 @@
 //   apiClient.get<T>('/api/v1/...')  ·  apiClient.post / .put / .delete
 // sin tocar los hooks ni los componentes.
 
+import { delay, relativeIso } from '@/shared/lib/utils'
 import type {
   Estacion,
   EventoLluvia,
-  RegistroDiario,
   PrecipDiaria,
   ParcelaOption,
   ParsedImportRow,
@@ -16,13 +16,6 @@ import type {
   RainfallHistorySeriesItem,
 } from '../types'
 import type { EstacionFormData, EventoLluviaFormData } from '../schemas'
-
-const delay = (ms = 500) => new Promise<void>((r) => setTimeout(r, ms))
-
-function relativeIso(daysAgo: number, hoursAgo = 0): string {
-  const ms = (daysAgo * 24 + hoursAgo) * 3600 * 1000
-  return new Date(Date.now() - ms).toISOString()
-}
 
 // ─── 8 estaciones en Chiapas ──────────────────────────────────────────────────
 
@@ -284,38 +277,6 @@ function generarEventosHistoricosChiapas(): EventoLluvia[] {
 
 let EVENTOS_DB: EventoLluvia[] = generarEventosHistoricosChiapas()
 
-// ─── Generador de registros diarios ──────────────────────────────────────────
-
-function generarRegistrosDiarios(): RegistroDiario[] {
-  const registros: RegistroDiario[] = []
-  const hoy = new Date()
-  const fechaBase = new Date(hoy)
-  fechaBase.setDate(fechaBase.getDate() - 364)
-  for (let d = 0; d < 365; d++) {
-    const fecha = new Date(fechaBase)
-    fecha.setDate(fecha.getDate() + d)
-    const mes = fecha.getMonth()
-    for (const est of ESTACIONES_DB.slice(0, 4)) {
-      const lluviaMes = mes >= 4 && mes <= 9 ? Math.random() * 25 : Math.random() * 5
-      if (lluviaMes > 0.5) {
-        registros.push({
-          id: `reg-${est.id}-${d}`,
-          estacionId: est.id,
-          fecha: fecha.toISOString().split('T')[0],
-          precipitacion_mm: parseFloat(lluviaMes.toFixed(1)),
-          temperatura_max_c: 22 + Math.random() * 12,
-          temperatura_min_c: 12 + Math.random() * 8,
-          humedad_pct: 55 + Math.random() * 35,
-          fuente: Math.random() > 0.2 ? 'medido' : 'estimado',
-        })
-      }
-    }
-  }
-  return registros
-}
-
-export const MOCK_REGISTROS = generarRegistrosDiarios()
-
 // ─── API simulada (swappable) ─────────────────────────────────────────────────
 
 export async function getEstaciones(): Promise<Estacion[]> {
@@ -402,15 +363,6 @@ export async function getEventos(filtros?: {
   if (filtros?.estacionId) eventos = eventos.filter((e) => e.estacionId === filtros.estacionId)
   if (filtros?.limit) eventos = eventos.slice(0, filtros.limit)
   return eventos
-}
-
-export async function getRegistros(filtros?: {
-  estacionId?: string
-}): Promise<RegistroDiario[]> {
-  await delay()
-  let regs = [...MOCK_REGISTROS]
-  if (filtros?.estacionId) regs = regs.filter((r) => r.estacionId === filtros.estacionId)
-  return regs.slice(0, 500)
 }
 
 export async function crearEventoLluvia(data: EventoLluviaFormData): Promise<EventoLluvia> {

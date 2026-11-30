@@ -21,7 +21,7 @@ import { BarChart3, Activity, Radar as RadarIcon } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/ui/card'
 import { Badge } from '@/shared/ui/badge'
 import { Skeleton } from '@/shared/ui/skeleton'
-import { cn, formatNumber } from '@/shared/lib/utils'
+import { cn, formatNumber, RECHARTS_TOOLTIP_STYLE } from '@/shared/lib/utils'
 import { SCENARIO_COLORS } from './ScenarioSelector'
 import type { EscenarioMetricas } from '../types'
 
@@ -142,7 +142,7 @@ export function ComparisonCharts({ resultados, isLoading }: ComparisonChartsProp
                 <XAxis dataKey="nombre" tick={{ fontSize: 11 }} />
                 <YAxis unit=" m³" tick={{ fontSize: 11 }} width={70} />
                 <Tooltip
-                  contentStyle={{ fontSize: 12 }}
+                  contentStyle={RECHARTS_TOOLTIP_STYLE}
                   formatter={(v: number, name: string) => [`${formatNumber(v, 1)} m³`, name]}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -222,7 +222,7 @@ export function ComparisonCharts({ resultados, isLoading }: ComparisonChartsProp
                   width={56}
                 />
                 <Tooltip
-                  contentStyle={{ fontSize: 12 }}
+                  contentStyle={RECHARTS_TOOLTIP_STYLE}
                   formatter={(v: number, name: string) => [`${formatNumber(v, 2)} mm`, name]}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -327,7 +327,7 @@ export function ComparisonCharts({ resultados, isLoading }: ComparisonChartsProp
                 <XAxis dataKey="zona" tick={{ fontSize: 11 }} />
                 <YAxis unit=" ha" tick={{ fontSize: 11 }} width={56} />
                 <Tooltip
-                  contentStyle={{ fontSize: 12 }}
+                  contentStyle={RECHARTS_TOOLTIP_STYLE}
                   formatter={(v: number, name: string) => [`${formatNumber(v, 2)} ha`, name]}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -351,7 +351,7 @@ export function ComparisonCharts({ resultados, isLoading }: ComparisonChartsProp
                 <PolarAngleAxis dataKey="zona" tick={{ fontSize: 11 }} />
                 <PolarRadiusAxis tick={{ fontSize: 10 }} />
                 <Tooltip
-                  contentStyle={{ fontSize: 12 }}
+                  contentStyle={RECHARTS_TOOLTIP_STYLE}
                   formatter={(v: number, name: string) => [`${formatNumber(v, 2)} ha`, name]}
                 />
                 <Legend wrapperStyle={{ fontSize: 12 }} />

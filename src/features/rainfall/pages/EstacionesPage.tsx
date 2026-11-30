@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from 'react'
-import { MapPin, Plus, Wifi, WifiOff, AlertTriangle, Loader2 } from 'lucide-react'
+import { MapPin, Plus, Wifi, WifiOff } from 'lucide-react'
 import {
   useStations,
   useCreateStation,
@@ -15,14 +15,7 @@ import { EmptyState } from '@/shared/ui/empty-state'
 import { ErrorState } from '@/shared/ui/error-state'
 import { Button } from '@/shared/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/shared/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/shared/ui/dialog'
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { useRole } from '@/shared/hooks/useRole'
 import type { Estacion } from '../types'
 import type { EstacionFormData } from '../schemas'
@@ -210,48 +203,21 @@ export function EstacionesPage() {
       />
 
       {/* Dialog Confirmar desactivación */}
-      <Dialog
+      <ConfirmDialog
         open={!!stationToDeactivate}
-        onOpenChange={(open) => !open && setStationToDeactivate(null)}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              Desactivar estación
-            </DialogTitle>
-            <DialogDescription>
-              ¿Confirmas que deseas desactivar la estación{' '}
-              <span className="font-semibold text-foreground">
-                {stationToDeactivate?.nombre}
-              </span>{' '}
-              ({stationToDeactivate?.clave})? Dejará de mostrarse como activa en el mapa.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setStationToDeactivate(null)}
-              disabled={deactivateStation.isPending}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleConfirmDeactivate}
-              disabled={deactivateStation.isPending}
-              className="gap-2"
-            >
-              {deactivateStation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Desactivar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Desactivar estación"
+        description={
+          <>
+            ¿Confirmas que deseas desactivar la estación{' '}
+            <span className="font-semibold text-foreground">{stationToDeactivate?.nombre}</span> (
+            {stationToDeactivate?.clave})? Dejará de mostrarse como activa en el mapa.
+          </>
+        }
+        confirmLabel="Desactivar"
+        isPending={deactivateStation.isPending}
+        onConfirm={handleConfirmDeactivate}
+        onCancel={() => setStationToDeactivate(null)}
+      />
     </div>
   )
 }

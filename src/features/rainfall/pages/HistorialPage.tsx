@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { AlertTriangle, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   useStations,
@@ -14,45 +13,21 @@ import { HistoryChart } from '../components/HistoryChart'
 import { HistoryTable } from '../components/HistoryTable'
 import { EditEventoDialog } from '../components/EditEventoDialog'
 import { ErrorState } from '@/shared/ui/error-state'
-import { Button } from '@/shared/ui/button'
 import { Card, CardContent } from '@/shared/ui/card'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/shared/ui/dialog'
+import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { useRole } from '@/shared/hooks/useRole'
-import { formatDateTime } from '@/shared/lib/utils'
+import {
+  downloadBlob,
+  escapeCsvCell,
+  formatDateTime,
+  getLastYearDateRange,
+} from '@/shared/lib/utils'
 import type { EventoLluvia, RainfallHistoryFilters } from '../types'
 import type { EventoLluviaFormData } from '../schemas'
 
-function formatLocalIsoDate(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
 function getDefaultFilters(): RainfallHistoryFilters {
-  const hoy = new Date()
-  const haceUnAnio = new Date(hoy)
-  haceUnAnio.setFullYear(haceUnAnio.getFullYear() - 1)
-  return {
-    desde: formatLocalIsoDate(haceUnAnio),
-    hasta: formatLocalIsoDate(hoy),
-    agrupacion: 'mes',
-  }
-}
-
-function escapeCsvCell(val: string | number | undefined): string {
-  const s = String(val ?? '')
-  if (s.includes(',') || s.includes('"') || s.includes('\n')) {
-    return `"${s.replace(/"/g, '""')}"`
-  }
-  return s
+  const { desde, hasta } = getLastYearDateRange()
+  return { desde, hasta, agrupacion: 'mes' }
 }
 
 export function HistorialPage() {
@@ -109,14 +84,10 @@ export function HistorialPage() {
     ].join('\n')
 
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.download = `historial_lluvias_chiapas_${new Date().toISOString().split('T')[0]}.csv`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    downloadBlob(
+      blob,
+      `historial_lluvias_chiapas_${new Date().toISOString().split('T')[0]}.csv`,
+    )
 
     toast.success('CSV exportado', {
       description: `Se exportaron ${eventos.length} eventos filtrados.`,
@@ -216,49 +187,22 @@ export function HistorialPage() {
       />
 
       {/* Dialog Confirmar eliminación */}
-      <Dialog
+      <ConfirmDialog
         open={!!deletingEvento}
-        onOpenChange={(open) => !open && setDeletingEvento(null)}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              Eliminar evento de lluvia
-            </DialogTitle>
-            <DialogDescription>
-              ¿Confirmas que deseas eliminar el evento de{' '}
-              <span className="font-semibold text-foreground">
-                {deletingEvento?.estacionNombre}
-              </span>{' '}
-              ({deletingEvento ? formatDateTime(deletingEvento.fechaInicio) : ''},{' '}
-              {deletingEvento?.precipitacion_mm.toFixed(1)} mm)? Esta acción no se puede deshacer.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDeletingEvento(null)}
-              disabled={deleteEvento.isPending}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={handleConfirmDelete}
-              disabled={deleteEvento.isPending}
-              className="gap-2"
-            >
-              {deleteEvento.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              Eliminar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title="Eliminar evento de lluvia"
+        description={
+          <>
+            ¿Confirmas que deseas eliminar el evento de{' '}
+            <span className="font-semibold text-foreground">{deletingEvento?.estacionNombre}</span> (
+            {deletingEvento ? formatDateTime(deletingEvento.fechaInicio) : ''},{' '}
+            {deletingEvento?.precipitacion_mm.toFixed(1)} mm)? Esta acción no se puede deshacer.
+          </>
+        }
+        confirmLabel="Eliminar"
+        isPending={deleteEvento.isPending}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeletingEvento(null)}
+      />
     </div>
   )
 }

@@ -25,7 +25,7 @@ import { Button } from '@/shared/ui/button'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { useRole } from '@/shared/hooks/useRole'
 import { useStationHistory } from '../hooks/useStations'
-import { formatDate, formatDateTime, formatNumber } from '@/shared/lib/utils'
+import { formatDate, formatDateTime, formatNumber, RECHARTS_TOOLTIP_STYLE } from '@/shared/lib/utils'
 import type { Estacion } from '../types'
 
 interface StationDetailProps {
@@ -142,7 +142,7 @@ export function StationDetail({ station, onEdit, onDeactivate }: StationDetailPr
                   tickLine={false}
                 />
                 <Tooltip
-                  contentStyle={{ fontSize: 11, padding: '4px 8px' }}
+                  contentStyle={{ ...RECHARTS_TOOLTIP_STYLE, fontSize: 11, padding: '4px 8px' }}
                   formatter={(v: number) => [`${v.toFixed(1)} mm`, 'Precip.']}
                 />
                 <Area

@@ -1,7 +1,7 @@
 import html2canvas from 'html2canvas'
 import { jsPDF } from 'jspdf'
 import * as XLSX from 'xlsx'
-import { formatDate, formatDateTime } from '@/shared/lib/utils'
+import { downloadBlob, formatDate, formatDateTime } from '@/shared/lib/utils'
 import { getReportTypeMeta, slugifyFilename } from './reportCatalog'
 import type { ConfigReporte, ReportPreviewData } from '../types'
 
@@ -282,14 +282,7 @@ export function exportReportToExcel(
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   })
 
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
+  downloadBlob(blob, filename)
 
   return Math.max(1, Math.round(blob.size / 1024))
 }

@@ -1,8 +1,8 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { useRole } from '@/shared/hooks/useRole'
+import { ReadOnlyNotice } from '@/shared/ui/read-only-notice'
 import { useStations, useImportRainfallEvents } from '../hooks/useStations'
 import {
   autoSuggestMapping,
@@ -150,21 +150,7 @@ export function ImportarPage() {
         </p>
       </div>
 
-      {!canWrite && (
-        <div
-          role="alert"
-          className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-900/20 dark:text-amber-200"
-        >
-          <Lock className="h-4 w-4 mt-0.5 shrink-0" />
-          <div>
-            <p className="font-semibold">Modo solo lectura (rol: {role})</p>
-            <p className="text-xs mt-0.5 opacity-90">
-              Tu perfil actual no tiene permisos para importar archivos. Contacta a un técnico o
-              administrador.
-            </p>
-          </div>
-        </div>
-      )}
+      {!canWrite && <ReadOnlyNotice role={role} actionLabel="importar archivos de lluvia" />}
 
       <ImportStepper currentStep={step} />
 

@@ -14,7 +14,7 @@ import { BarChart3 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/shared/ui/card'
 import { Skeleton } from '@/shared/ui/skeleton'
 import { EmptyState } from '@/shared/ui/empty-state'
-import { formatNumber } from '@/shared/lib/utils'
+import { formatNumber, RECHARTS_TOOLTIP_STYLE } from '@/shared/lib/utils'
 import type { AgrupacionPeriodo, RainfallHistorySeriesItem } from '../types'
 
 interface HistoryChartProps {
@@ -73,7 +73,7 @@ export function HistoryChart({ series, agrupacion, isLoading }: HistoryChartProp
                 width={68}
               />
               <Tooltip
-                contentStyle={{ fontSize: 12 }}
+                contentStyle={RECHARTS_TOOLTIP_STYLE}
                 formatter={(value: number, name: string) => {
                   if (name.includes('Intensidad')) {
                     return [`${formatNumber(value, 1)} mm/h`, name]
