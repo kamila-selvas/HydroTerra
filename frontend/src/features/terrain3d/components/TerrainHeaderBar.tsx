@@ -42,8 +42,8 @@ export function TerrainHeaderBar({
           </p>
         </div>
 
-        {/* Selector rápido de parcela visible en móvil/tablet y sincronizado con header */}
-        <div className="flex items-center gap-1.5 md:hidden">
+        {/* Selector rápido de parcela visible en móvil y sincronizado con header */}
+        <div className="w-full md:hidden">
           <label htmlFor="terrain-parcel-select" className="sr-only">
             Seleccionar parcela para análisis 3D
           </label>
@@ -51,7 +51,7 @@ export function TerrainHeaderBar({
             id="terrain-parcel-select"
             value={activeParcel.id}
             onChange={(e) => onSelectParcel(e.target.value)}
-            className="min-h-[34px] max-w-[240px] py-1 text-xs"
+            className="min-h-[34px] w-full py-1 text-xs"
             aria-label="Seleccionar parcela para análisis topográfico"
           >
             {parcels.map((p) => (

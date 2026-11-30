@@ -189,7 +189,7 @@ export function LayerControlList({
                       style={{ backgroundColor: item.swatch }}
                       aria-hidden="true"
                     />
-                    <span className="truncate text-[13px] font-semibold text-ink-primary">
+                    <span className="text-[13px] font-semibold leading-snug text-ink-primary">
                       {item.label}
                     </span>
                   </label>

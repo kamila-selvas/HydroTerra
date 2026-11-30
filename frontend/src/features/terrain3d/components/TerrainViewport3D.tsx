@@ -20,6 +20,22 @@ import { TerrainFlowOverlays3D } from '@/features/terrain3d/components/TerrainFl
 import { lonLatToWorld } from '@/features/terrain3d/utils/demGeometry';
 import { detectWebGlSupport } from '@/features/terrain3d/utils/webglSupport';
 
+export interface Terrain3DTelemetrySnapshot {
+  renderer: string;
+  vendor: string;
+  geometries: number;
+  textures: number;
+  drawCalls: number;
+  triangles: number;
+  programs: number;
+}
+
+declare global {
+  interface Window {
+    __HYDROTERRA_GET_3D_TELEMETRY__?: () => Terrain3DTelemetrySnapshot | null;
+  }
+}
+
 interface TerrainViewport3DProps {
   parcel: Parcel;
   dem: DemMeshDataset;
@@ -55,6 +71,57 @@ function getPresetCameraCoords(preset: CameraPreset): {
   }
 }
 
+function RendererLifecycleBridge({
+  onContextLost,
+  onContextRestored,
+}: {
+  onContextLost: () => void;
+  onContextRestored: () => void;
+}) {
+  const { gl } = useThree();
+
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const rawContext = gl.getContext();
+    const debugInfo = rawContext.getExtension('WEBGL_debug_renderer_info');
+    const rendererName = debugInfo
+      ? String(rawContext.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))
+      : String(rawContext.getParameter(rawContext.RENDERER));
+    const vendorName = debugInfo
+      ? String(rawContext.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL))
+      : String(rawContext.getParameter(rawContext.VENDOR));
+
+    const handleLost = (event: Event) => {
+      event.preventDefault();
+      onContextLost();
+    };
+    const handleRestored = () => {
+      onContextRestored();
+    };
+
+    canvas.addEventListener('webglcontextlost', handleLost, false);
+    canvas.addEventListener('webglcontextrestored', handleRestored, false);
+
+    window.__HYDROTERRA_GET_3D_TELEMETRY__ = () => ({
+      renderer: rendererName,
+      vendor: vendorName,
+      geometries: gl.info.memory.geometries,
+      textures: gl.info.memory.textures,
+      drawCalls: gl.info.render.calls,
+      triangles: gl.info.render.triangles,
+      programs: gl.info.programs?.length ?? 0,
+    });
+
+    return () => {
+      canvas.removeEventListener('webglcontextlost', handleLost, false);
+      canvas.removeEventListener('webglcontextrestored', handleRestored, false);
+      window.__HYDROTERRA_GET_3D_TELEMETRY__ = undefined;
+    };
+  }, [gl, onContextLost, onContextRestored]);
+
+  return null;
+}
+
 function CameraRig({
   dem,
   verticalExaggeration,
@@ -72,7 +139,8 @@ function CameraRig({
     if (!cameraSignal || !controls) return;
 
     if (cameraSignal.type === 'preset' || cameraSignal.type === 'reset') {
-      const preset = cameraSignal.type === 'reset' ? 'isometric' : (cameraSignal.preset ?? 'isometric');
+      const preset =
+        cameraSignal.type === 'reset' ? 'isometric' : (cameraSignal.preset ?? 'isometric');
       const { position, target } = getPresetCameraCoords(preset);
       camera.position.set(...position);
       controls.target.set(...target);
@@ -218,8 +286,8 @@ export function TerrainViewport3D({
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-secondary">{unavailableReason}</p>
           <p className="mt-2 text-xs text-ink-secondary">
-            Todas las capas topográficas (RF-05), estadísticas del relieve y selección de parcela siguen
-            disponibles en el mapa 2D sincronizado.
+            Todas las capas topográficas (RF-05), estadísticas del relieve y selección de parcela
+            siguen disponibles en el mapa 2D sincronizado.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             <Button variant="hydro" size="sm" onClick={onFallbackTo2D}>
@@ -247,39 +315,27 @@ export function TerrainViewport3D({
     >
       <CanvasErrorBoundary onError={(msg) => setRuntimeError(msg)}>
         <Canvas
-          shadows
-          dpr={[1, 2]}
+          dpr={[1, 1.5]}
           camera={{ position: [11.2, 9.8, 12.2], fov: 40, near: 0.1, far: 160 }}
           gl={{
             antialias: true,
             preserveDrawingBuffer: true,
             powerPreference: 'high-performance',
           }}
-          onCreated={({ gl }) => {
+          onCreated={() => {
             setWebglReady(true);
-            const canvas = gl.domElement;
-            const handleLost = (event: Event) => {
-              event.preventDefault();
-              setContextLost(true);
-            };
-            const handleRestored = () => {
-              setContextLost(false);
-            };
-            canvas.addEventListener('webglcontextlost', handleLost, false);
-            canvas.addEventListener('webglcontextrestored', handleRestored, false);
           }}
         >
           <color attach="background" args={['#EDF2F7']} />
-          <ambientLight intensity={0.62} />
-          <hemisphereLight args={['#F8FAFC', '#64748B', 0.55]} />
-          <directionalLight
-            position={[14, 22, 12]}
-            intensity={1.15}
-            castShadow
-            shadow-mapSize-width={1024}
-            shadow-mapSize-height={1024}
-          />
+          <ambientLight intensity={0.65} />
+          <hemisphereLight args={['#F8FAFC', '#64748B', 0.58]} />
+          <directionalLight position={[14, 22, 12]} intensity={1.15} />
           <directionalLight position={[-12, 10, -10]} intensity={0.35} />
+
+          <RendererLifecycleBridge
+            onContextLost={() => setContextLost(true)}
+            onContextRestored={() => setContextLost(false)}
+          />
 
           {/* Grilla de referencia espacial discreta */}
           <gridHelper args={[24, 24, '#94A3B8', '#CBD5E1']} position={[0, -0.41, 0]} />

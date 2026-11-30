@@ -29,6 +29,9 @@ export function TerrainLegendOverlay({
   const activeVectorBadges: Array<{ label: string; color: string; style: 'line' | 'dot' }> = [
     { label: 'Límite de parcela', color: '#14532D', style: 'line' },
   ];
+  if (layers.contours.visible) {
+    activeVectorBadges.push({ label: 'Curvas de nivel', color: '#1E293B', style: 'line' });
+  }
   if (layers.runoffRoutes.visible) {
     activeVectorBadges.push({ label: 'Rutas de escurrimiento', color: '#0369A1', style: 'line' });
   }
@@ -42,7 +45,8 @@ export function TerrainLegendOverlay({
     activeVectorBadges.push({ label: 'Depresiones locales', color: '#6D28D9', style: 'dot' });
   }
   if (layers.reliefZones.visible) {
-    activeVectorBadges.push({ label: 'Zonas altas / bajas', color: '#92400E', style: 'dot' });
+    activeVectorBadges.push({ label: 'Zona alta', color: '#92400E', style: 'dot' });
+    activeVectorBadges.push({ label: 'Zona baja', color: '#0F766E', style: 'dot' });
   }
   for (const ext of externalOverlays) {
     if (ext.visible) {

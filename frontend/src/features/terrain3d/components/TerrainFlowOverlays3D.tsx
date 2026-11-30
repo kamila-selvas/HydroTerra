@@ -46,6 +46,28 @@ export function TerrainFlowOverlays3D({
   externalOverlays = [],
   onSelectRoute,
 }: TerrainFlowOverlays3DProps) {
+  // Geometrías compartidas de marcadores para minimizar buffers GPU y garantizar liberación
+  const sharedMarkerGeos = useMemo(() => {
+    return {
+      octa: new THREE.OctahedronGeometry(0.16, 0),
+      ring: new THREE.RingGeometry(0.12, 0.26, 20),
+      convSphere: new THREE.SphereGeometry(0.15, 14, 14),
+      extSphere: new THREE.SphereGeometry(0.14, 12, 12),
+      pinStem: new THREE.CylinderGeometry(0.03, 0.03, 0.5, 10),
+      pinHead: new THREE.SphereGeometry(0.14, 14, 14),
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      sharedMarkerGeos.octa.dispose();
+      sharedMarkerGeos.ring.dispose();
+      sharedMarkerGeos.convSphere.dispose();
+      sharedMarkerGeos.extSphere.dispose();
+      sharedMarkerGeos.pinStem.dispose();
+      sharedMarkerGeos.pinHead.dispose();
+    };
+  }, [sharedMarkerGeos]);
   // Contorno del polígono de la parcela proyectado sobre el relieve 3D
   const parcelBoundaryPoints = useMemo(() => {
     const ring = parcel.geometry.coordinates[0] ?? [];
@@ -282,8 +304,10 @@ export function TerrainFlowOverlays3D({
                   opacity={layers.reliefZones.opacity}
                 />
               )}
-              <mesh position={[center[0], center[1] + 0.16, center[2]]}>
-                <octahedronGeometry args={[0.16, 0]} />
+              <mesh
+                geometry={sharedMarkerGeos.octa}
+                position={[center[0], center[1] + 0.16, center[2]]}
+              >
                 <meshStandardMaterial
                   color={color}
                   transparent
@@ -307,8 +331,11 @@ export function TerrainFlowOverlays3D({
                 opacity={layers.depressions.opacity}
               />
             )}
-            <mesh position={[center[0], center[1] + 0.05, center[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-              <ringGeometry args={[0.12, 0.26, 24]} />
+            <mesh
+              geometry={sharedMarkerGeos.ring}
+              position={[center[0], center[1] + 0.05, center[2]]}
+              rotation={[-Math.PI / 2, 0, 0]}
+            >
               <meshBasicMaterial
                 color="#7C3AED"
                 side={THREE.DoubleSide}
@@ -332,8 +359,10 @@ export function TerrainFlowOverlays3D({
                 opacity={layers.convergenceZones.opacity}
               />
             )}
-            <mesh position={[center[0], center[1] + 0.18, center[2]]}>
-              <sphereGeometry args={[0.15, 16, 16]} />
+            <mesh
+              geometry={sharedMarkerGeos.convSphere}
+              position={[center[0], center[1] + 0.18, center[2]]}
+            >
               <meshStandardMaterial
                 color="#0369A1"
                 emissive="#0284C7"
@@ -348,12 +377,10 @@ export function TerrainFlowOverlays3D({
       {/* Marcador de punto inspeccionado */}
       {inspectedWorld && (
         <group position={inspectedWorld} name="inspected-point-marker">
-          <mesh position={[0, 0.25, 0]}>
-            <cylinderGeometry args={[0.03, 0.03, 0.5, 10]} />
+          <mesh geometry={sharedMarkerGeos.pinStem} position={[0, 0.25, 0]}>
             <meshStandardMaterial color="#1E293B" />
           </mesh>
-          <mesh position={[0, 0.52, 0]}>
-            <sphereGeometry args={[0.14, 16, 16]} />
+          <mesh geometry={sharedMarkerGeos.pinHead} position={[0, 0.52, 0]}>
             <meshStandardMaterial color="#0369A1" emissive="#0369A1" emissiveIntensity={0.3} />
           </mesh>
         </group>
@@ -373,8 +400,11 @@ export function TerrainFlowOverlays3D({
             />
           ))}
           {points.map((pos, idx) => (
-            <mesh key={`${layer.id}-pt-${idx}`} position={pos}>
-              <sphereGeometry args={[0.14, 14, 14]} />
+            <mesh
+              key={`${layer.id}-pt-${idx}`}
+              geometry={sharedMarkerGeos.extSphere}
+              position={pos}
+            >
               <meshStandardMaterial
                 color={layer.color}
                 transparent

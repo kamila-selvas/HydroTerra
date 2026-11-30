@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import fs from 'node:fs';
+import path from 'node:path';
 
 async function loginAs(page: Page, roleButtonName: string) {
   await page.goto('/login');
@@ -294,5 +296,229 @@ test.describe('HydroTerra — Auditoría E2E RF-02 y RF-05 (Terreno 3D, Flujo, 5
     // Recuperación haciendo clic en "Cambiar a Mapa 2D"
     await page.getByRole('button', { name: 'Cambiar a Mapa 2D' }).click();
     await expect(page.getByTestId('terrain-2d-map-container')).toBeVisible({ timeout: 10000 });
+  });
+
+  test('4. Auditoría de rendimiento real (FPS), fugas de memoria GPU/JS, 4 parcelas y todos los controles', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await loginAs(page, 'Analista hidrológico');
+    await page.getByRole('link', { name: 'Terreno 3D' }).click();
+    await expect(page.getByTestId('terrain-3d-canvas-container')).toHaveAttribute(
+      'data-webgl-ready',
+      'true',
+      { timeout: 12000 },
+    );
+    await page.waitForTimeout(700);
+
+    // Helper para medir FPS y p50/p95 reales mediante requestAnimationFrame
+    const measureFpsWindow = async (durationMs: number) =>
+      page.evaluate(
+        (ms) =>
+          new Promise<{ fps: number; frames: number; avgFrameMs: number; p95FrameMs: number }>(
+            (resolve) => {
+              const deltas: number[] = [];
+              const start = performance.now();
+              let prev = start;
+              function step(now: number) {
+                deltas.push(now - prev);
+                prev = now;
+                if (now - start >= ms && deltas.length >= 8) {
+                  const sorted = [...deltas].sort((a, b) => a - b);
+                  const total = deltas.reduce((a, b) => a + b, 0);
+                  const avg = total / deltas.length;
+                  const p95 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))];
+                  resolve({
+                    fps: Number((1000 / Math.max(0.1, avg)).toFixed(1)),
+                    frames: deltas.length,
+                    avgFrameMs: Number(avg.toFixed(2)),
+                    p95FrameMs: Number(p95.toFixed(2)),
+                  });
+                } else {
+                  requestAnimationFrame(step);
+                }
+              }
+              requestAnimationFrame(step);
+            },
+          ),
+        durationMs,
+      );
+
+    const readTelemetry = async () =>
+      page.evaluate(() => {
+        const snap = window.__HYDROTERRA_GET_3D_TELEMETRY__?.() ?? null;
+        const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+        return {
+          ...snap,
+          jsHeapMb: mem ? Number((mem.usedJSHeapSize / (1024 * 1024)).toFixed(2)) : null,
+        };
+      });
+
+    const baselineTelemetry = await readTelemetry();
+    expect(baselineTelemetry.geometries).toBeGreaterThan(0);
+
+    // 1. Medir FPS en reposo
+    const idlePerf = await measureFpsWindow(800);
+
+    // 2. Medir FPS durante rotación/inclinación y zoom interactivos reales
+    const canvasBox = await page
+      .locator('[data-testid="terrain-3d-canvas-container"] canvas')
+      .boundingBox();
+    expect(canvasBox).not.toBeNull();
+
+    const orbitPerfPromise = measureFpsWindow(1100);
+    if (canvasBox) {
+      const cx = canvasBox.x + canvasBox.width * 0.5;
+      const cy = canvasBox.y + canvasBox.height * 0.5;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      for (let step = 1; step <= 10; step++) {
+        await page.mouse.move(cx + step * 14, cy - step * 5);
+        await page.waitForTimeout(35);
+      }
+      await page.mouse.up();
+      await page.mouse.wheel(0, -180);
+      await page.waitForTimeout(120);
+      await page.mouse.wheel(0, 180);
+    }
+    const orbitPerf = await orbitPerfPromise;
+
+    // 3. Verificar TODOS los botones de cámara, modos de superficie, capas, opacidades y leyenda
+    for (const preset of ['Cenital', 'Perfil S', 'Perfil O', 'Isométrica']) {
+      await page.getByRole('button', { name: preset }).click();
+    }
+    for (const aria of [
+      'Acercar cámara',
+      'Alejar cámara',
+      'Rotar cámara a la izquierda',
+      'Rotar cámara a la derecha',
+      'Restablecer cámara',
+    ]) {
+      await page.getByRole('button', { name: aria }).click();
+    }
+
+    // Probar exageración vertical (in-place update) y opacidad de malla
+    const zSlider = page.getByLabel('Factor de exageración vertical del relieve');
+    await zSlider.fill('3.5');
+    await zSlider.fill('2');
+    await page.getByLabel('Opacidad de la superficie del terreno').fill('0.85');
+    await page.getByLabel('Opacidad de la superficie del terreno').fill('1');
+
+    // Probar los 4 modos temáticos y correspondencia exacta con la leyenda científica
+    const modeLegendChecks: Array<{ id: string; expectedTitle: string }> = [
+      { id: 'elevation', expectedTitle: 'Elevación DEM' },
+      { id: 'slope', expectedTitle: 'Pendiente del terreno' },
+      { id: 'accumulation', expectedTitle: 'Acumulación de flujo' },
+      { id: 'aspect', expectedTitle: 'Orientación (aspecto)' },
+    ];
+    for (const chk of modeLegendChecks) {
+      await page.getByTestId(`surface-mode-${chk.id}`).click();
+      await expect(page.getByRole('region', { name: `Leyenda: ${chk.expectedTitle}` })).toBeVisible();
+    }
+    await page.getByTestId('surface-mode-elevation').click();
+
+    // Probar todas las capas vectoriales y que la leyenda se sincronice
+    const allLayerKeys = [
+      'contours',
+      'reliefZones',
+      'depressions',
+      'flowVectors',
+      'runoffRoutes',
+      'convergenceZones',
+    ];
+    for (const key of allLayerKeys) {
+      const cb = page.getByTestId(`toggle-layer-${key}`);
+      if (!(await cb.isChecked())) {
+        await cb.check();
+      }
+      await expect(page.getByTestId(`opacity-layer-${key}`)).toBeVisible();
+      await page.getByTestId(`opacity-layer-${key}`).fill('0.8');
+    }
+    await expect(page.getByText('Curvas de nivel').first()).toBeVisible();
+    await expect(page.getByText('Zona alta', { exact: true })).toBeVisible();
+    await expect(page.getByText('Zona baja', { exact: true }).first()).toBeVisible();
+
+    // Probar contraer y expandir leyenda científica
+    await page.getByRole('button', { name: 'Contraer leyenda científica' }).click();
+    await expect(page.getByRole('button', { name: 'Leyenda científica' })).toBeVisible();
+    await page.getByRole('button', { name: 'Leyenda científica' }).click();
+
+    // Probar pestaña Análisis: selector de rutas de perfil + enfoque en convergencia y depresión
+    await page.getByTestId('terrain-tab-analysis').click();
+    await page.getByRole('button', { name: /Sec\. Oeste/i }).click();
+    await page.getByRole('button', { name: 'Principal', exact: true }).click();
+    await page.getByRole('button', { name: /Convergencia hídrica principal/i }).click();
+    await page.getByTestId('terrain-tab-layers').click();
+
+    // 4. Recorrer las 4 parcelas demostrativas + capturas de parc-003 (Mazatán) y parc-004 (Ocozocoautla)
+    const parcelMetaChecks = [
+      { id: 'parc-002', regionFragment: 'Tapachula' },
+      { id: 'parc-003', regionFragment: 'Mazatán' },
+      { id: 'parc-004', regionFragment: 'Ocozocoautla' },
+      { id: 'parc-001', regionFragment: 'Villaflores' },
+    ];
+    for (const p of parcelMetaChecks) {
+      await page.locator('#header-active-parcel').selectOption(p.id);
+      await expect(page.getByText(new RegExp(p.regionFragment))).toBeVisible();
+      await expect(page.getByText(/Modo demostración/i).first()).toBeVisible();
+      await page.waitForTimeout(450);
+
+      const v = await measureCanvasColorVariance(
+        page,
+        '[data-testid="terrain-3d-canvas-container"] canvas',
+      );
+      expect(v.distinctColors).toBeGreaterThan(10);
+
+      if (p.id === 'parc-003') {
+        await page.screenshot({ path: 'test-results/terrain-09-parc003-mazatan-3d.png' });
+      }
+      if (p.id === 'parc-004') {
+        await page.getByTestId('surface-mode-aspect').click();
+        await page.waitForTimeout(350);
+        await page.screenshot({ path: 'test-results/terrain-10-parc004-ocozocoautla-aspect-3d.png' });
+        await page.getByTestId('surface-mode-elevation').click();
+      }
+    }
+
+    // 5. Prueba de fugas de memoria: 3 ciclos completos 3D -> 2D -> 3D
+    for (let cycle = 0; cycle < 3; cycle++) {
+      await page.getByTestId('view-mode-2d').click();
+      await expect(page.getByTestId('terrain-2d-map-container')).toHaveAttribute(
+        'data-map-ready',
+        'true',
+        { timeout: 12000 },
+      );
+      await page.getByTestId('view-mode-3d').click();
+      await expect(page.getByTestId('terrain-3d-canvas-container')).toHaveAttribute(
+        'data-webgl-ready',
+        'true',
+        { timeout: 12000 },
+      );
+      await page.waitForTimeout(300);
+    }
+
+    const afterTelemetry = await readTelemetry();
+    // Verificar ausencia de crecimiento descontrolado en geometrías/texturas GPU
+    expect(afterTelemetry.geometries ?? 0).toBeLessThanOrEqual(
+      (baselineTelemetry.geometries ?? 0) + 6,
+    );
+    expect(afterTelemetry.textures ?? 0).toBeLessThanOrEqual(
+      (baselineTelemetry.textures ?? 0) + 4,
+    );
+
+    const perfReport = {
+      capturedAt: new Date().toISOString(),
+      viewport: '1440x900',
+      baselineTelemetry,
+      afterStressTelemetry: afterTelemetry,
+      idlePerf,
+      orbitInteractionPerf: orbitPerf,
+    };
+    fs.mkdirSync(path.join(process.cwd(), 'test-results'), { recursive: true });
+    fs.writeFileSync(
+      path.join(process.cwd(), 'test-results', 'terrain-perf-report.json'),
+      JSON.stringify(perfReport, null, 2),
+      'utf-8',
+    );
   });
 });

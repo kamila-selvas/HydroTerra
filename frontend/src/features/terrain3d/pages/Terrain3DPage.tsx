@@ -207,9 +207,9 @@ export function Terrain3DPage({ hydrologyContract }: Terrain3DPageProps) {
               />
             )}
 
-            {/* Barra de controles de cámara 3D (superior izquierda) */}
+            {/* Barra de controles de cámara 3D (superior izquierda, con margen seguro respecto al indicador Norte) */}
             {viewMode === '3d' && (
-              <div className="pointer-events-none absolute left-3 top-3 z-10 pr-24">
+              <div className="pointer-events-none absolute left-3 right-28 top-3 z-10">
                 <CameraControlsBar
                   activePreset={cameraPreset}
                   verticalExaggeration={verticalExaggeration}

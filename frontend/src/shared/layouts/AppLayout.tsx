@@ -233,11 +233,11 @@ export function AppLayout() {
 
           <div className="hidden h-6 w-px bg-border-light md:block" aria-hidden="true" />
 
-          {/* Selector de parcela activa con ancho completo legible sin recortes */}
+          {/* Selector de parcela activa con ancho responsivo sin solapamientos en 768px */}
           <div className="hidden min-w-0 items-center gap-2 md:flex">
             <label
               htmlFor="header-active-parcel"
-              className="whitespace-nowrap text-[13px] font-semibold text-ink-secondary"
+              className="hidden whitespace-nowrap text-[13px] font-semibold text-ink-secondary lg:inline"
             >
               Parcela activa:
             </label>
@@ -245,7 +245,7 @@ export function AppLayout() {
               id="header-active-parcel"
               value={activeParcelId ?? ''}
               onChange={(e) => setActiveParcelId(e.target.value)}
-              className="min-h-[36px] w-[320px] py-1.5 text-[13px] xl:w-[380px]"
+              className="min-h-[36px] w-[195px] py-1.5 text-[13px] lg:w-[290px] xl:w-[380px]"
               aria-label="Seleccionar parcela activa"
             >
               {parcels.length === 0 ? (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import type {
@@ -28,6 +28,13 @@ interface TerrainMesh3DProps {
   onInspectPoint: (point: InspectedTerrainPoint) => void;
 }
 
+/**
+ * Malla DEM optimizada:
+ * - Crea la topología (BufferGeometry + índices + pedestal) una sola vez por parcela/DEM.
+ * - Actualiza alturas Y in-place al cambiar exageración vertical (cero reasignaciones de GPU).
+ * - Actualiza colores de vértice in-place al cambiar modo temático (cero reconstrucción de malla).
+ * - Libera explícitamente geometrías al desmontar o cambiar de parcela.
+ */
 export function TerrainMesh3D({
   dem,
   surfaceMode,
@@ -35,6 +42,9 @@ export function TerrainMesh3D({
   verticalExaggeration,
   onInspectPoint,
 }: TerrainMesh3DProps) {
+  const meshGeoRef = useRef<THREE.BufferGeometry | null>(null);
+
+  // 1. Geometría estructural y pedestal: solo se reconstruye cuando cambia el DEM/parcela
   const { geometry, pedestalGeometry } = useMemo(() => {
     const { rows, cols, bounds, noDataValue } = dem.metadata;
     const dims = computeWorldDimensions(bounds);
@@ -42,7 +52,6 @@ export function TerrainMesh3D({
 
     const positions = new Float32Array(vertexCount * 3);
     const colors = new Float32Array(vertexCount * 3);
-    const elevSpan = Math.max(0.001, dem.stats.maxElevationM - dem.stats.minElevationM);
 
     for (let r = 0; r < rows; r++) {
       const v = rows > 1 ? r / (rows - 1) : 0.5;
@@ -51,33 +60,9 @@ export function TerrainMesh3D({
         const u = cols > 1 ? c / (cols - 1) : 0.5;
         const x = (u - 0.5) * dims.worldWidth;
         const idx = r * cols + c;
-        const rawElev = dem.elevationsM[idx];
-        const noData = isNoDataValue(rawElev, noDataValue);
-        const safeElev = noData ? dem.stats.minElevationM : rawElev;
-        const y = elevationToWorldY(safeElev, dem, verticalExaggeration);
-
         positions[idx * 3] = x;
-        positions[idx * 3 + 1] = y;
+        positions[idx * 3 + 1] = 0;
         positions[idx * 3 + 2] = z;
-
-        let rgb = getElevationColor((safeElev - dem.stats.minElevationM) / elevSpan);
-        if (surfaceMode === 'slope') {
-          rgb = getSlopeColor(dem.slopesPct[idx] ?? 0);
-        } else if (surfaceMode === 'aspect') {
-          rgb = getAspectColor(dem.aspectsDeg[idx] ?? 0);
-        } else if (surfaceMode === 'accumulation') {
-          rgb = getAccumulationColor(dem.flowAccumulationNorm[idx] ?? 0);
-        }
-
-        // Contexto exterior a la parcela ligeramente atenuado para resaltar el predio agrícola
-        const inside = dem.insideParcelMask[idx];
-        const tone = inside ? 1.0 : 0.84;
-        const desatMix = inside ? 0 : 0.18;
-        const gray = rgb.r * 0.3 + rgb.g * 0.59 + rgb.b * 0.11;
-
-        colors[idx * 3] = (rgb.r * (1 - desatMix) + gray * desatMix) * tone;
-        colors[idx * 3 + 1] = (rgb.g * (1 - desatMix) + gray * desatMix) * tone;
-        colors[idx * 3 + 2] = (rgb.b * (1 - desatMix) + gray * desatMix) * tone;
       }
     }
 
@@ -107,15 +92,70 @@ export function TerrainMesh3D({
     meshGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     meshGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     meshGeo.setIndex(indices);
-    meshGeo.computeVertexNormals();
 
-    // Base tipo bloque cartográfico (pedestal sobrio)
     const boxGeo = new THREE.BoxGeometry(dims.worldWidth, 0.36, dims.worldDepth);
     boxGeo.translate(0, -0.22, 0);
 
     return { geometry: meshGeo, pedestalGeometry: boxGeo };
-  }, [dem, surfaceMode, verticalExaggeration]);
+  }, [dem]);
 
+  meshGeoRef.current = geometry;
+
+  // 2. Actualización in-place de alturas Y y normales al cambiar exageración vertical
+  useEffect(() => {
+    const posAttr = geometry.getAttribute('position') as THREE.BufferAttribute | undefined;
+    if (!posAttr) return;
+    const { rows, cols, noDataValue } = dem.metadata;
+    const arr = posAttr.array as Float32Array;
+    const total = rows * cols;
+
+    for (let idx = 0; idx < total; idx++) {
+      const rawElev = dem.elevationsM[idx];
+      const safeElev = isNoDataValue(rawElev, noDataValue) ? dem.stats.minElevationM : rawElev;
+      arr[idx * 3 + 1] = elevationToWorldY(safeElev, dem, verticalExaggeration);
+    }
+
+    posAttr.needsUpdate = true;
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+  }, [geometry, dem, verticalExaggeration]);
+
+  // 3. Actualización in-place de colores temáticos (Elevación / Pendiente / Aspecto / Acumulación)
+  useEffect(() => {
+    const colorAttr = geometry.getAttribute('color') as THREE.BufferAttribute | undefined;
+    if (!colorAttr) return;
+    const { rows, cols, noDataValue } = dem.metadata;
+    const arr = colorAttr.array as Float32Array;
+    const elevSpan = Math.max(0.001, dem.stats.maxElevationM - dem.stats.minElevationM);
+    const total = rows * cols;
+
+    for (let idx = 0; idx < total; idx++) {
+      const rawElev = dem.elevationsM[idx];
+      const safeElev = isNoDataValue(rawElev, noDataValue) ? dem.stats.minElevationM : rawElev;
+
+      let rgb = getElevationColor((safeElev - dem.stats.minElevationM) / elevSpan);
+      if (surfaceMode === 'slope') {
+        rgb = getSlopeColor(dem.slopesPct[idx] ?? 0);
+      } else if (surfaceMode === 'aspect') {
+        rgb = getAspectColor(dem.aspectsDeg[idx] ?? 0);
+      } else if (surfaceMode === 'accumulation') {
+        rgb = getAccumulationColor(dem.flowAccumulationNorm[idx] ?? 0);
+      }
+
+      const inside = dem.insideParcelMask[idx];
+      const tone = inside ? 1.0 : 0.84;
+      const desatMix = inside ? 0 : 0.18;
+      const gray = rgb.r * 0.3 + rgb.g * 0.59 + rgb.b * 0.11;
+
+      arr[idx * 3] = (rgb.r * (1 - desatMix) + gray * desatMix) * tone;
+      arr[idx * 3 + 1] = (rgb.g * (1 - desatMix) + gray * desatMix) * tone;
+      arr[idx * 3 + 2] = (rgb.b * (1 - desatMix) + gray * desatMix) * tone;
+    }
+
+    colorAttr.needsUpdate = true;
+  }, [geometry, dem, surfaceMode]);
+
+  // 4. Liberación determinística de memoria GPU al cambiar parcela o desmontar
   useEffect(() => {
     return () => {
       geometry.dispose();
@@ -133,18 +173,12 @@ export function TerrainMesh3D({
   return (
     <group name="terrain-dem-group">
       {/* Pedestal cartográfico inferior */}
-      <mesh geometry={pedestalGeometry} receiveShadow>
+      <mesh geometry={pedestalGeometry}>
         <meshStandardMaterial color="#CBD5E1" roughness={0.92} metalness={0.04} />
       </mesh>
 
       {/* Malla DEM interactiva */}
-      <mesh
-        name="terrain-dem-mesh"
-        geometry={geometry}
-        castShadow
-        receiveShadow
-        onClick={handlePointerClick}
-      >
+      <mesh name="terrain-dem-mesh" geometry={geometry} onClick={handlePointerClick}>
         <meshStandardMaterial
           vertexColors
           roughness={0.78}
