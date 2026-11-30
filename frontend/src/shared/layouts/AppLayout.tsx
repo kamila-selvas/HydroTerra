@@ -147,10 +147,10 @@ const ANALYSIS_NAV: NavEntry[] = [
     roles: ALL_ROLES,
   },
   {
-    to: '/runoff-maps',
-    label: 'Escurrimiento y riesgos',
+    to: '/mapas-hidrologicos',
+    label: 'Mapas hidrológicos',
     icon: Waves,
-    roles: ['admin', 'hydrological_analyst', 'agricultural_producer', 'consultation_user'],
+    roles: ALL_ROLES,
   },
   {
     to: '/comparativas',

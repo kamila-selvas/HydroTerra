@@ -11,6 +11,7 @@ import {
   SimulationDisclaimerBanner,
 } from '../components/SimulationNotice';
 import { SimulationResultsPanel } from '../components/SimulationResultsPanel';
+import { useActiveSimulationStore } from '../hooks/useActiveSimulationStore';
 import { useRunSimulation, useSimulationsHistory } from '../hooks/useHydrology';
 import { etiquetaMetodo } from '../lib/hydrology';
 import type { SimulationFormValues } from '../schemas';
@@ -23,6 +24,8 @@ export function SimulationPage() {
   const activeParcelId = useUiStore((s) => s.activeParcelId);
   const setActiveParcelId = useUiStore((s) => s.setActiveParcelId);
   const addToast = useUiStore((s) => s.addToast);
+  const storedSimulationId = useActiveSimulationStore((s) => s.activeSimulationId);
+  const setStoredSimulationId = useActiveSimulationStore((s) => s.setActiveSimulationId);
 
   const {
     data: parcels = [],
@@ -55,17 +58,23 @@ export function SimulationPage() {
     [parcels, activeParcelId],
   );
 
-  // Carga inicialmente la simulación más reciente de la parcela activa (o la última global)
+  // Carga inicialmente la simulación activa compartida o la más reciente de la parcela activa
   useEffect(() => {
     if (hasAutoSelectedRef.current || history.length === 0) return;
-    const match = activeParcel
-      ? history.find((item) => item.parcelaId === activeParcel.id) ?? history[0]
-      : history[0];
+    const byStored = storedSimulationId
+      ? history.find((item) => item.id === storedSimulationId)
+      : undefined;
+    const match =
+      byStored ??
+      (activeParcel
+        ? history.find((item) => item.parcelaId === activeParcel.id) ?? history[0]
+        : history[0]);
     if (match) {
       hasAutoSelectedRef.current = true;
       setSelectedSimulation(match);
+      setStoredSimulationId(match.id);
     }
-  }, [history, activeParcel]);
+  }, [history, activeParcel, storedSimulationId, setStoredSimulationId]);
 
   const executePayload = async (payload: SimulationRequestPayload) => {
     lastPayloadRef.current = payload;
@@ -73,6 +82,7 @@ export function SimulationPage() {
     try {
       const created = await runSimulation.mutateAsync(payload);
       setSelectedSimulation(created);
+      setStoredSimulationId(created.id);
       addToast(
         `Simulación ${etiquetaMetodo(created.parametros.metodo)} completada: Q = ${formatNumber(created.laminaEscurrida_mm, 2)} mm · Qp = ${formatNumber(created.caudalPico_m3s, 3)} m³/s.`,
         'success',
@@ -111,6 +121,7 @@ export function SimulationPage() {
   const handleSelectHistory = (sim: SimulationRecord) => {
     setRunError(null);
     setSelectedSimulation(sim);
+    setStoredSimulationId(sim.id);
     if (sim.parcelaId !== activeParcelId && parcels.some((p) => p.id === sim.parcelaId)) {
       setActiveParcelId(sim.parcelaId);
     }

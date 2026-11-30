@@ -1,4 +1,6 @@
-// ─── Tipos del módulo de Simulación Hidrológica (SCS-CN y Método Racional) ────
+// ─── Tipos del módulo de Simulación y Mapas Hidrológicos ──────────────────────
+import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson';
+import type { LegendItem } from '@/shared/components/ScientificLegend';
 
 export type MetodoSimulacion = 'SCS-CN' | 'Racional';
 
@@ -48,5 +50,63 @@ export interface SimulationRecord extends SimulationCalculationOutput {
   parcelaMunicipio?: string;
   usuario: string;
   parametros: SimulationParams;
+  fuente: 'estimated';
+}
+
+// ─── Tipos para Mapas Temáticos Hidrológicos (/mapas-hidrologicos) ────────────
+
+export type ThematicVariable =
+  | 'flow_direction'
+  | 'flow_accumulation'
+  | 'slope'
+  | 'runoff_concentration'
+  | 'runoff_level';
+
+export interface ThematicVariableMeta {
+  key: ThematicVariable;
+  label: string;
+  shortLabel: string;
+  unit: string;
+  description: string;
+  colors: readonly string[];
+  legend: LegendItem[];
+}
+
+export interface FlowPathProperties {
+  id: string;
+  nombre: string;
+  acumulacion: number;
+  esPrincipal: boolean;
+  ordenStrahler: 1 | 2 | 3;
+  direccion: string;
+  caudalEstimado_m3s: number;
+  longitud_m: number;
+}
+
+export type BoundingBox = [number, number, number, number]; // [minLng, minLat, maxLng, maxLat]
+
+export interface ThematicLayerStats {
+  min: number;
+  mean: number;
+  max: number;
+  rutasPrincipales: number;
+  rutasTotales: number;
+}
+
+export interface ThematicLayerResponse {
+  parcelaId: string;
+  simulacionId: string;
+  variable: ThematicVariable;
+  variableLabel: string;
+  unidad: string;
+  descripcion: string;
+  bbox: BoundingBox;
+  /** URL de imagen PNG georreferenciada (data URL en modo mock o URL del backend) */
+  rasterUrl: string;
+  parcelPolygon: Feature<Polygon, { id: string; nombre: string; areaHa: number }>;
+  flowPaths: FeatureCollection<LineString, FlowPathProperties>;
+  legend: LegendItem[];
+  stats: ThematicLayerStats;
+  generatedAt: string;
   fuente: 'estimated';
 }

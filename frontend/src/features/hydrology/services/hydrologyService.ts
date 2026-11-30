@@ -3,10 +3,13 @@ import { ENV_CONFIG, httpRequest } from '@/shared/services/apiClient';
 import { mockDb } from '@/shared/services/mockDatabase';
 import { delay, relativeIso } from '@/shared/utils/formatters';
 import { calcularSimulacionHidrologica, sugerirParametrosParcela } from '../lib/hydrology';
+import { buildMockThematicLayers } from '../lib/thematicLayers';
 import type {
   MetodoSimulacion,
   SimulationRecord,
   SimulationRequestPayload,
+  ThematicLayerResponse,
+  ThematicVariable,
 } from '../types';
 
 interface SeedSimulationSpec {
@@ -205,4 +208,42 @@ export async function runHydrologySimulation(
 
   simulationsHistoryDb = [created, ...simulationsHistoryDb];
   return created;
+}
+
+/**
+ * Obtiene las capas temáticas georreferenciadas (polígono de parcela, GeoJSON de rutas
+ * de flujo y capa raster PNG + BBox) para una simulación y variable hidrológica.
+ * En modo real consulta `GET /api/v1/simulations/{id}/layers`.
+ */
+export async function getThematicLayers(
+  parcelaId: string,
+  variable: ThematicVariable,
+  simulacionId?: string | null,
+): Promise<ThematicLayerResponse> {
+  const effectiveSimId = simulacionId || 'latest';
+
+  if (!ENV_CONFIG.useMocks) {
+    const query = new URLSearchParams({
+      parcelaId,
+      variable,
+    }).toString();
+    return httpRequest<ThematicLayerResponse>(
+      `/api/v1/simulations/${encodeURIComponent(effectiveSimId)}/layers?${query}`,
+    );
+  }
+
+  await delay(300);
+
+  const parcel = mockDb.parcels.find((p) => p.id === parcelaId) ?? mockDb.parcels[0];
+  if (!parcel) {
+    throw new Error('No se encontró una parcela activa para generar las capas hidrológicas.');
+  }
+
+  const simulation =
+    (simulacionId ? simulationsHistoryDb.find((s) => s.id === simulacionId) : undefined) ??
+    simulationsHistoryDb.find((s) => s.parcelaId === parcel.id) ??
+    simulationsHistoryDb[0] ??
+    null;
+
+  return buildMockThematicLayers(parcel, variable, simulation);
 }
