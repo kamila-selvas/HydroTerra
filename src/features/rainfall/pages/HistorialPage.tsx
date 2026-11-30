@@ -29,8 +29,22 @@ import { formatDateTime } from '@/shared/lib/utils'
 import type { EventoLluvia, RainfallHistoryFilters } from '../types'
 import type { EventoLluviaFormData } from '../schemas'
 
-const DEFAULT_FILTERS: RainfallHistoryFilters = {
-  agrupacion: 'mes',
+function formatLocalIsoDate(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, '0')
+  const d = String(date.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+function getDefaultFilters(): RainfallHistoryFilters {
+  const hoy = new Date()
+  const haceUnAnio = new Date(hoy)
+  haceUnAnio.setFullYear(haceUnAnio.getFullYear() - 1)
+  return {
+    desde: formatLocalIsoDate(haceUnAnio),
+    hasta: formatLocalIsoDate(hoy),
+    agrupacion: 'mes',
+  }
 }
 
 function escapeCsvCell(val: string | number | undefined): string {
@@ -43,7 +57,8 @@ function escapeCsvCell(val: string | number | undefined): string {
 
 export function HistorialPage() {
   const { canWrite } = useRole()
-  const [filters, setFilters] = useState<RainfallHistoryFilters>(DEFAULT_FILTERS)
+  const [defaultFilters] = useState<RainfallHistoryFilters>(() => getDefaultFilters())
+  const [filters, setFilters] = useState<RainfallHistoryFilters>(defaultFilters)
   const [editingEvento, setEditingEvento] = useState<EventoLluvia | null>(null)
   const [deletingEvento, setDeletingEvento] = useState<EventoLluvia | null>(null)
 
@@ -148,11 +163,12 @@ export function HistorialPage() {
       {/* Filtros */}
       <HistoryFilters
         filters={filters}
+        defaultFilters={defaultFilters}
         estaciones={estaciones}
         parcelas={parcelas}
         hasFilteredEvents={eventos.length > 0}
         onChange={setFilters}
-        onReset={() => setFilters(DEFAULT_FILTERS)}
+        onReset={() => setFilters(defaultFilters)}
         onExportCsv={handleExportCsv}
       />
 

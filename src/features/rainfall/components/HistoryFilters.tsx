@@ -14,6 +14,7 @@ import type {
 
 interface HistoryFiltersProps {
   filters: RainfallHistoryFilters
+  defaultFilters: RainfallHistoryFilters
   estaciones: Estacion[]
   parcelas: ParcelaOption[]
   hasFilteredEvents: boolean
@@ -30,6 +31,7 @@ const AGRUPACION_OPTIONS: { value: AgrupacionPeriodo; label: string }[] = [
 
 export function HistoryFilters({
   filters,
+  defaultFilters,
   estaciones,
   parcelas,
   hasFilteredEvents,
@@ -38,7 +40,11 @@ export function HistoryFilters({
   onExportCsv,
 }: HistoryFiltersProps) {
   const hasActiveFilter = Boolean(
-    filters.estacionId || filters.parcelaId || filters.desde || filters.hasta,
+    filters.estacionId ||
+      filters.parcelaId ||
+      filters.desde !== defaultFilters.desde ||
+      filters.hasta !== defaultFilters.hasta ||
+      filters.agrupacion !== defaultFilters.agrupacion,
   )
 
   return (
