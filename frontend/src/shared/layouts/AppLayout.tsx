@@ -141,10 +141,10 @@ const ANALYSIS_NAV: NavEntry[] = [
     roles: ['admin', 'hydrological_analyst', 'agricultural_producer', 'consultation_user'],
   },
   {
-    to: '/simulations',
-    label: 'Simulaciones',
+    to: '/simulacion',
+    label: 'Simulación hidrológica',
     icon: Activity,
-    roles: ['admin', 'hydrological_analyst'],
+    roles: ALL_ROLES,
   },
   {
     to: '/runoff-maps',

@@ -1,13 +1,7 @@
 import { ReservedModuleView } from '@/shared/components/ReservedModuleView';
 
-export function SimulationsPage() {
-  return (
-    <ReservedModuleView
-      title="Laboratorio de simulación hidrológica"
-      summary="Configuración y ejecución de escenarios de escurrimiento superficial mediante el backend científico."
-    />
-  );
-}
+export { SimulationPage } from './pages/SimulationPage';
+export { SimulationPage as SimulationsPage } from './pages/SimulationPage';
 
 export function RunoffMapsPage() {
   return (
