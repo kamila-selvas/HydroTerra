@@ -1,10 +1,5 @@
-import { ReservedModuleView } from '@/shared/components/ReservedModuleView';
-
-export function RainfallPage() {
-  return (
-    <ReservedModuleView
-      title="Estaciones meteorológicas y precipitaciones"
-      summary="Registro de eventos pluviales, estaciones y series históricas."
-    />
-  );
-}
+export { EstacionesPage } from './pages/EstacionesPage';
+export { RegistroPage } from './pages/RegistroPage';
+export { ImportarPage } from './pages/ImportarPage';
+export { HistorialPage } from './pages/HistorialPage';
+export { EstacionesPage as RainfallPage } from './pages/EstacionesPage';

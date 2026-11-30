@@ -1,10 +1,1 @@
-import { ReservedModuleView } from '@/shared/components/ReservedModuleView';
-
-export function ComparisonPage() {
-  return (
-    <ReservedModuleView
-      title="Comparación de escenarios de precipitación"
-      summary="Contraste de volúmenes de escurrimiento, áreas de acumulación y periodos agrícolas."
-    />
-  );
-}
+export { ComparativasPage, ComparativasPage as ComparisonPage } from './pages/ComparativasPage';

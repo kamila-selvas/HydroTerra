@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   LogOut,
   Map,
+  MapPin,
   Menu,
   Mountain,
   PanelLeftClose,
@@ -100,12 +101,38 @@ const TERRITORY_NAV: NavEntry[] = [
   },
 ];
 
+const ALL_ROLES: UserRole[] = [
+  'admin',
+  'agricultural_technician',
+  'hydrological_analyst',
+  'agricultural_producer',
+  'consultation_user',
+];
+
 const ANALYSIS_NAV: NavEntry[] = [
   {
-    to: '/rainfall',
-    label: 'Precipitaciones',
+    to: '/lluvias/estaciones',
+    label: 'Estaciones de lluvia',
+    icon: MapPin,
+    roles: ALL_ROLES,
+  },
+  {
+    to: '/lluvias/registro',
+    label: 'Registro de lluvia',
     icon: CloudRain,
-    roles: ['admin', 'agricultural_technician', 'hydrological_analyst'],
+    roles: ['admin', 'agricultural_technician'],
+  },
+  {
+    to: '/lluvias/importar',
+    label: 'Importar lluvias',
+    icon: Upload,
+    roles: ['admin', 'agricultural_technician'],
+  },
+  {
+    to: '/lluvias/historial',
+    label: 'Historial de lluvias',
+    icon: History,
+    roles: ALL_ROLES,
   },
   {
     to: '/terrain-3d',
@@ -126,22 +153,16 @@ const ANALYSIS_NAV: NavEntry[] = [
     roles: ['admin', 'hydrological_analyst', 'agricultural_producer', 'consultation_user'],
   },
   {
-    to: '/comparison',
+    to: '/comparativas',
     label: 'Comparativas',
     icon: GitCompare,
-    roles: ['admin', 'hydrological_analyst', 'agricultural_producer', 'consultation_user'],
+    roles: ALL_ROLES,
   },
   {
-    to: '/reports',
+    to: '/reportes',
     label: 'Reportes',
     icon: FileBarChart2,
-    roles: [
-      'admin',
-      'agricultural_technician',
-      'hydrological_analyst',
-      'agricultural_producer',
-      'consultation_user',
-    ],
+    roles: ALL_ROLES,
   },
 ];
 

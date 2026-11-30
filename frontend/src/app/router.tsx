@@ -1,5 +1,7 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppLayout } from '@/shared/layouts/AppLayout';
+import { LoadingSkeleton } from '@/shared/components/StateFeedback';
 import { ProtectedRoute, RoleRoute } from '@/features/auth/components/RouteGuards';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { ForbiddenPage } from '@/features/auth/pages/ForbiddenPage';
@@ -13,11 +15,46 @@ import { AdminUsersPage } from '@/features/admin/pages/AdminUsersPage';
 import { AdminParcelsPage } from '@/features/admin/pages/AdminParcelsPage';
 import { AdminBackupsPage } from '@/features/admin/pages/AdminBackupsPage';
 import { AdminAuditPage } from '@/features/admin/pages/AdminAuditPage';
-import { RainfallPage } from '@/features/rainfall';
-import { ComparisonPage } from '@/features/comparison';
-import { ReportsPage } from '@/features/reports';
 import { Terrain3DPage } from '@/features/terrain3d';
 import { RunoffMapsPage, SimulationsPage } from '@/features/hydrology';
+
+// Lazy loading por ruta para los módulos de Frontend Dev 2 (RF-04, RF-09, RF-10)
+const EstacionesPage = lazy(() =>
+  import('@/features/rainfall/pages/EstacionesPage').then((m) => ({ default: m.EstacionesPage })),
+);
+const RegistroPage = lazy(() =>
+  import('@/features/rainfall/pages/RegistroPage').then((m) => ({ default: m.RegistroPage })),
+);
+const ImportarPage = lazy(() =>
+  import('@/features/rainfall/pages/ImportarPage').then((m) => ({ default: m.ImportarPage })),
+);
+const HistorialPage = lazy(() =>
+  import('@/features/rainfall/pages/HistorialPage').then((m) => ({ default: m.HistorialPage })),
+);
+const ComparativasPage = lazy(() =>
+  import('@/features/comparison/pages/ComparativasPage').then((m) => ({
+    default: m.ComparativasPage,
+  })),
+);
+const ReportesPage = lazy(() =>
+  import('@/features/reports/pages/ReportesPage').then((m) => ({ default: m.ReportesPage })),
+);
+
+function withRouteFallback(element: React.ReactNode) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex-1 overflow-y-auto p-6">
+          <div className="mx-auto max-w-[1320px]">
+            <LoadingSkeleton rows={6} />
+          </div>
+        </div>
+      }
+    >
+      {element}
+    </Suspense>
+  );
+}
 
 export const appRouter = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -68,15 +105,25 @@ export const appRouter = createBrowserRouter([
             ],
           },
 
-          // Rutas reservadas para módulos de Frontend Dev 2 y Dev 3 (con protección RBAC base)
+          // Módulos de Frontend Dev 2 (RF-04 Lluvias, RF-09 Comparativas, RF-10 Reportes)
+          { path: '/lluvias/estaciones', element: withRouteFallback(<EstacionesPage />) },
+          { path: '/lluvias/historial', element: withRouteFallback(<HistorialPage />) },
           {
-            element: (
-              <RoleRoute
-                allowedRoles={['admin', 'agricultural_technician', 'hydrological_analyst']}
-              />
-            ),
-            children: [{ path: '/rainfall', element: <RainfallPage /> }],
+            element: <RoleRoute allowedRoles={['admin', 'agricultural_technician']} />,
+            children: [
+              { path: '/lluvias/registro', element: withRouteFallback(<RegistroPage />) },
+              { path: '/lluvias/importar', element: withRouteFallback(<ImportarPage />) },
+            ],
           },
+          { path: '/comparativas', element: withRouteFallback(<ComparativasPage />) },
+          { path: '/reportes', element: withRouteFallback(<ReportesPage />) },
+
+          // Alias de compatibilidad con rutas reservadas anteriores
+          { path: '/rainfall', element: <Navigate to="/lluvias/estaciones" replace /> },
+          { path: '/comparison', element: <Navigate to="/comparativas" replace /> },
+          { path: '/reports', element: <Navigate to="/reportes" replace /> },
+
+          // Módulos de Frontend Dev 3 (con protección RBAC base)
           {
             element: (
               <RoleRoute
@@ -91,14 +138,12 @@ export const appRouter = createBrowserRouter([
             children: [
               { path: '/terrain-3d', element: <Terrain3DPage /> },
               { path: '/runoff-maps', element: <RunoffMapsPage /> },
-              { path: '/comparison', element: <ComparisonPage /> },
             ],
           },
           {
             element: <RoleRoute allowedRoles={['admin', 'hydrological_analyst']} />,
             children: [{ path: '/simulations', element: <SimulationsPage /> }],
           },
-          { path: '/reports', element: <ReportsPage /> },
 
           { path: '/403', element: <ForbiddenPage /> },
           { path: '*', element: <NotFoundPage /> },
