@@ -1,36 +1,92 @@
-// ─── Tipos de la feature Comparison ───────────────────────────────────────────
-import type { DataSource } from '@/shared/types/common'
+// ─── Tipos de la feature Comparison (RF-09) ───────────────────────────────────
 
-export interface Escenario {
+export type TipoComparacion = 'intensidad' | 'fechas' | 'periodos'
+
+export type MetodoHidrologico = 'SCS-CN' | 'Racional'
+
+export interface ParcelaComparison {
+  id: string
+  nombre: string
+  municipio: string
+  area_ha: number
+  cn: number
+  pendiente_pct: number
+  suelo: string
+  cobertura: string
+}
+
+export interface EscenarioLluvia {
   id: string
   nombre: string
   descripcion: string
-  parcelaId: string
-  parcelaNombre: string
-  fechaCreacion: string
-  fuente: DataSource
-  parametros: {
-    cn: number          // Curve Number
-    area_ha: number
-    pendiente_pct: number
-  }
+  tipo: TipoComparacion
+  etiqueta: string
+  precipitacion_mm: number
+  duracion_h: number
+  intensidad_mmh: number
+  metodo: MetodoHidrologico
+  fuente: 'estimado'
 }
 
-export interface ResultadoEscenario {
-  escenarioId: string
-  fecha: string
+export interface SerieHidrologicaPoint {
+  tiempo_h: number
+  etiqueta: string
   precipitacion_mm: number
   escurrimiento_mm: number
-  volumen_m3: number
-  fuente: DataSource
+  caudal_m3s: number
 }
 
-export interface ComparativaItem {
-  periodo: string
-  escenarios: {
-    escenarioId: string
-    nombre: string
-    escurrimiento_mm: number
-    volumen_m3: number
-  }[]
+export interface ZonaAcumulacion {
+  zona: string
+  area_ha: number
+}
+
+export interface EscenarioMetricas {
+  escenario: EscenarioLluvia
+  S_mm: number
+  Ia_mm: number
+  laminaEscurrida_mm: number       // Q (mm)
+  volumenEscurrido_m3: number      // m³
+  infiltrado_mm: number            // P - Q (mm)
+  volumenInfiltrado_m3: number     // m³
+  caudalPico_m3s: number           // Qp (m³/s)
+  areaAcumulacion_ha: number       // ha
+  rutasFlujo: number               // nº de rutas
+  coeficienteEscurrimiento: number // C
+  serieTemporal: SerieHidrologicaPoint[]
+  zonasAcumulacion: ZonaAcumulacion[]
+}
+
+export interface CambioRutaFlujo {
+  id: string
+  nombre: string
+  sector: string
+  longitud_m: number
+  estado: 'aparece' | 'desaparece' | 'intensifica'
+  escenarioBase: string
+  escenarioComparado: string
+  detalle: string
+}
+
+export interface ComparativaResponse {
+  parcela: ParcelaComparison
+  resultados: EscenarioMetricas[]
+  cambiosRutas: CambioRutaFlujo[]
+}
+
+export interface SimulacionHistorial {
+  id: string
+  fecha: string // ISO relativo a new Date()
+  parcelaId: string
+  parcelaNombre: string
+  escenarioId: string
+  escenarioNombre: string
+  precipitacion_mm: number
+  duracion_h: number
+  intensidad_mmh: number
+  metodo: MetodoHidrologico
+  usuario: string
+  laminaEscurrida_mm: number
+  volumenEscurrido_m3: number
+  fuente: 'estimado'
 }
