@@ -16,9 +16,23 @@ import { AdminParcelsPage } from '@/features/admin/pages/AdminParcelsPage';
 import { AdminBackupsPage } from '@/features/admin/pages/AdminBackupsPage';
 import { AdminAuditPage } from '@/features/admin/pages/AdminAuditPage';
 import { Terrain3DPage } from '@/features/terrain3d';
-import { RunoffMapsPage, SimulationsPage } from '@/features/hydrology';
 
-// Lazy loading por ruta para los módulos de Frontend Dev 2 (RF-04, RF-09, RF-10)
+// Lazy loading por ruta para los módulos de Frontend Dev 2 (RF-04, RF-09, RF-10 e Hidrología)
+const SimulationPage = lazy(() =>
+  import('@/features/hydrology/pages/SimulationPage').then((m) => ({
+    default: m.SimulationPage,
+  })),
+);
+const HydrologicalMapsPage = lazy(() =>
+  import('@/features/hydrology/pages/HydrologicalMapsPage').then((m) => ({
+    default: m.HydrologicalMapsPage,
+  })),
+);
+const RiskMapsPage = lazy(() =>
+  import('@/features/hydrology/pages/RiskMapsPage').then((m) => ({
+    default: m.RiskMapsPage,
+  })),
+);
 const EstacionesPage = lazy(() =>
   import('@/features/rainfall/pages/EstacionesPage').then((m) => ({ default: m.EstacionesPage })),
 );
@@ -105,7 +119,7 @@ export const appRouter = createBrowserRouter([
             ],
           },
 
-          // Módulos de Frontend Dev 2 (RF-04 Lluvias, RF-09 Comparativas, RF-10 Reportes)
+          // Módulos de Frontend Dev 2 (RF-04 Lluvias, Simulación Hidrológica, RF-09 Comparativas, RF-10 Reportes)
           { path: '/lluvias/estaciones', element: withRouteFallback(<EstacionesPage />) },
           { path: '/lluvias/historial', element: withRouteFallback(<HistorialPage />) },
           {
@@ -115,11 +129,16 @@ export const appRouter = createBrowserRouter([
               { path: '/lluvias/importar', element: withRouteFallback(<ImportarPage />) },
             ],
           },
+          { path: '/simulacion', element: withRouteFallback(<SimulationPage />) },
+          { path: '/mapas-hidrologicos', element: withRouteFallback(<HydrologicalMapsPage />) },
+          { path: '/riesgos', element: withRouteFallback(<RiskMapsPage />) },
           { path: '/comparativas', element: withRouteFallback(<ComparativasPage />) },
           { path: '/reportes', element: withRouteFallback(<ReportesPage />) },
 
           // Alias de compatibilidad con rutas reservadas anteriores
           { path: '/rainfall', element: <Navigate to="/lluvias/estaciones" replace /> },
+          { path: '/simulations', element: <Navigate to="/simulacion" replace /> },
+          { path: '/runoff-maps', element: <Navigate to="/mapas-hidrologicos" replace /> },
           { path: '/comparison', element: <Navigate to="/comparativas" replace /> },
           { path: '/reports', element: <Navigate to="/reportes" replace /> },
 
@@ -135,14 +154,7 @@ export const appRouter = createBrowserRouter([
                 ]}
               />
             ),
-            children: [
-              { path: '/terrain-3d', element: <Terrain3DPage /> },
-              { path: '/runoff-maps', element: <RunoffMapsPage /> },
-            ],
-          },
-          {
-            element: <RoleRoute allowedRoles={['admin', 'hydrological_analyst']} />,
-            children: [{ path: '/simulations', element: <SimulationsPage /> }],
+            children: [{ path: '/terrain-3d', element: <Terrain3DPage /> }],
           },
 
           { path: '/403', element: <ForbiddenPage /> },
