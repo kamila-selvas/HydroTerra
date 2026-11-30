@@ -133,9 +133,11 @@ export function StationDetail({ station, onEdit, onDeactivate }: StationDetailPr
                   tickLine={false}
                 />
                 <YAxis
-                  width={42}
-                  domain={[0, (dataMax: number) => Math.max(5, Math.ceil(dataMax))]}
-                  tickFormatter={(v: number) => `${Number.isInteger(v) ? v : v.toFixed(1)} mm`}
+                  width={44}
+                  domain={[0, (dataMax: number) => Math.max(5, Math.ceil(dataMax / 5) * 5)]}
+                  tickFormatter={(v: number) =>
+                    `${Number.isInteger(v) ? v : Number(v.toFixed(1))} mm`
+                  }
                   tick={{ fontSize: 9 }}
                   tickLine={false}
                 />
