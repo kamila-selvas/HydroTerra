@@ -19,6 +19,11 @@ import type { EstacionFormData, EventoLluviaFormData } from '../schemas'
 
 const delay = (ms = 500) => new Promise<void>((r) => setTimeout(r, ms))
 
+function relativeIso(daysAgo: number, hoursAgo = 0): string {
+  const ms = (daysAgo * 24 + hoursAgo) * 3600 * 1000
+  return new Date(Date.now() - ms).toISOString()
+}
+
 // ─── 8 estaciones en Chiapas ──────────────────────────────────────────────────
 
 let ESTACIONES_DB: Estacion[] = [
@@ -34,7 +39,7 @@ let ESTACIONES_DB: Estacion[] = [
     operador: 'SMN',
     fechaInstalacion: '2001-11-30',
     descripcion: 'Estación principal de la capital. Datos cada 10 minutos.',
-    ultimaLectura: '2024-11-29T14:50:00',
+    ultimaLectura: relativeIso(0, 0.5),
     ultimaPrecipitacion_mm: 0.0,
   },
   {
@@ -49,7 +54,7 @@ let ESTACIONES_DB: Estacion[] = [
     operador: 'CONAGUA',
     fechaInstalacion: '2005-05-01',
     descripcion: 'Los Altos de Chiapas. Alta precipitación en temporada de lluvias.',
-    ultimaLectura: '2024-11-29T14:30:00',
+    ultimaLectura: relativeIso(0, 1.5),
     ultimaPrecipitacion_mm: 3.2,
   },
   {
@@ -64,7 +69,7 @@ let ESTACIONES_DB: Estacion[] = [
     operador: 'IMTA',
     fechaInstalacion: '2010-07-15',
     descripcion: 'Costa del Pacífico, zona tropical húmeda. Mayor precipitación anual del estado.',
-    ultimaLectura: '2024-11-29T15:00:00',
+    ultimaLectura: relativeIso(0, 0.25),
     ultimaPrecipitacion_mm: 12.4,
   },
   {
@@ -79,7 +84,7 @@ let ESTACIONES_DB: Estacion[] = [
     operador: 'CONAGUA',
     fechaInstalacion: '2008-03-20',
     descripcion: 'Selva Lacandona, zona norte. Clima cálido húmedo.',
-    ultimaLectura: '2024-11-29T14:00:00',
+    ultimaLectura: relativeIso(0, 2),
     ultimaPrecipitacion_mm: 8.6,
   },
   {
@@ -94,7 +99,7 @@ let ESTACIONES_DB: Estacion[] = [
     operador: 'CONAGUA',
     fechaInstalacion: '2007-09-10',
     descripcion: 'Altiplano Central. Frontera con Guatemala.',
-    ultimaLectura: '2024-11-29T13:45:00',
+    ultimaLectura: relativeIso(0, 3),
     ultimaPrecipitacion_mm: 1.0,
   },
   {
@@ -109,7 +114,7 @@ let ESTACIONES_DB: Estacion[] = [
     operador: 'CONAGUA',
     fechaInstalacion: '2003-04-05',
     descripcion: 'Estación inactiva por mantenimiento. Costa Pacífico poniente.',
-    ultimaLectura: '2024-10-15T08:00:00',
+    ultimaLectura: relativeIso(45, 0),
     ultimaPrecipitacion_mm: 0.0,
   },
   {
@@ -124,7 +129,7 @@ let ESTACIONES_DB: Estacion[] = [
     operador: 'IMTA',
     fechaInstalacion: '2012-11-01',
     descripcion: 'Centro-oriente, zona de cañadas. Alta biodiversidad.',
-    ultimaLectura: '2024-11-29T14:20:00',
+    ultimaLectura: relativeIso(0, 1.25),
     ultimaPrecipitacion_mm: 5.8,
   },
   {
@@ -139,7 +144,7 @@ let ESTACIONES_DB: Estacion[] = [
     operador: 'SMN',
     fechaInstalacion: '2015-02-14',
     descripcion: 'Llanura costera del Pacífico poniente. Monitoreo de ciclones tropicales.',
-    ultimaLectura: '2024-11-29T15:10:00',
+    ultimaLectura: relativeIso(0, 0.75),
     ultimaPrecipitacion_mm: 0.4,
   },
 ]
@@ -156,7 +161,7 @@ function seedRng(estId: string): () => number {
 
 export function generarPrecipitacionReciente(estacionId: string, dias = 14): PrecipDiaria[] {
   const rng = seedRng(estacionId)
-  const hoy = new Date('2024-11-29')
+  const hoy = new Date()
   return Array.from({ length: dias }, (_, i) => {
     const d = new Date(hoy)
     d.setDate(d.getDate() - (dias - 1 - i))
@@ -182,85 +187,93 @@ export const MOCK_PARCELAS: ParcelaOption[] = [
 const EVENTOS_BASE: EventoLluvia[] = [
   {
     id: 'evt-005', estacionId: 'est-007', estacionNombre: 'Ocosingo – Cañadas',
-    fechaInicio: '2024-11-01T12:00:00', fechaFin: '2024-11-01T17:30:00',
+    fechaInicio: relativeIso(1, 8), fechaFin: relativeIso(1, 2.5),
     duracion_h: 5.5, precipitacion_mm: 28.9, intensidadMax_mmh: 11.3, fuente: 'estimado',
   },
   {
     id: 'evt-004', estacionId: 'est-004', estacionNombre: 'Palenque – Zona Arqueológica',
     parcelaId: 'par-004', parcelaNombre: 'Parcela Costa – Pastizal',
-    fechaInicio: '2024-10-10T10:00:00', fechaFin: '2024-10-10T18:30:00',
+    fechaInicio: relativeIso(4, 12), fechaFin: relativeIso(4, 3.5),
     duracion_h: 8.5, precipitacion_mm: 55.2, intensidadMax_mmh: 15.8, fuente: 'medido',
   },
   {
     id: 'evt-003', estacionId: 'est-003', estacionNombre: 'Tapachula – Puerto Madero',
-    fechaInicio: '2024-10-02T18:00:00', fechaFin: '2024-10-03T02:00:00',
+    fechaInicio: relativeIso(9, 10), fechaFin: relativeIso(9, 2),
     duracion_h: 8.0, precipitacion_mm: 89.5, intensidadMax_mmh: 32.4, fuente: 'estimado',
   },
   {
     id: 'evt-002', estacionId: 'est-002', estacionNombre: 'San Cristóbal de las Casas',
     parcelaId: 'par-003', parcelaNombre: 'Parcela Los Altos – Café',
-    fechaInicio: '2024-09-20T08:00:00', fechaFin: '2024-09-20T16:00:00',
+    fechaInicio: relativeIso(15, 14), fechaFin: relativeIso(15, 6),
     duracion_h: 8.0, precipitacion_mm: 67.8, intensidadMax_mmh: 24.1, fuente: 'medido',
   },
   {
     id: 'evt-001', estacionId: 'est-001', estacionNombre: 'Tuxtla Gutiérrez – Centro',
     parcelaId: 'par-001', parcelaNombre: 'Parcela Norte – Maíz',
-    fechaInicio: '2024-09-15T14:00:00', fechaFin: '2024-09-15T20:30:00',
+    fechaInicio: relativeIso(22, 10), fechaFin: relativeIso(22, 3.5),
     duracion_h: 6.5, precipitacion_mm: 42.3, intensidadMax_mmh: 18.6, fuente: 'medido',
   },
 ]
 
 function generarEventosHistoricosChiapas(): EventoLluvia[] {
-  const rng = seedRng('chiapas-2-years-2023-2024')
+  const rng = seedRng('chiapas-24-months-history')
   const generados: EventoLluvia[] = []
   const estacionesActivas = ESTACIONES_DB.filter((e) => e.activa)
+  const hoy = new Date()
 
-  // 2 años: 2023-01 a 2024-11
-  for (let year = 2023; year <= 2024; year++) {
-    const maxMonth = year === 2024 ? 10 : 11
-    for (let month = 0; month <= maxMonth; month++) {
-      // Temporada de lluvias en Chiapas: mayo (4) a octubre (9)
-      const isRainySeason = month >= 4 && month <= 9
-      const eventsInMonth = isRainySeason
-        ? 7 + Math.floor(rng() * 6)
-        : 1 + Math.floor(rng() * 3)
+  // Últimos 24 meses hasta hoy
+  for (let mOffset = 23; mOffset >= 0; mOffset--) {
+    const ref = new Date(hoy.getFullYear(), hoy.getMonth() - mOffset, 1)
+    const year = ref.getFullYear()
+    const month = ref.getMonth()
 
-      for (let i = 0; i < eventsInMonth; i++) {
-        const est = estacionesActivas[Math.floor(rng() * estacionesActivas.length)]
-        const assignParcela = rng() > 0.35
-        const parcela = assignParcela
-          ? MOCK_PARCELAS[Math.floor(rng() * MOCK_PARCELAS.length)]
-          : undefined
+    // Temporada de lluvias en Chiapas: mayo (4) a octubre (9)
+    const isRainySeason = month >= 4 && month <= 9
+    const eventsInMonth = isRainySeason
+      ? 7 + Math.floor(rng() * 6)
+      : 1 + Math.floor(rng() * 3)
 
-        const day = 1 + Math.floor(rng() * 27)
-        const startHour = 6 + Math.floor(rng() * 14)
-        const duracion_h = parseFloat(
-          ((isRainySeason ? 2.5 : 1.0) + rng() * (isRainySeason ? 7.5 : 3.5)).toFixed(2),
-        )
+    const maxDay =
+      year === hoy.getFullYear() && month === hoy.getMonth()
+        ? Math.max(1, hoy.getDate() - 1)
+        : 27
 
-        const start = new Date(year, month, day, startHour, 0, 0)
-        const end = new Date(start.getTime() + duracion_h * 3600 * 1000)
+    for (let i = 0; i < eventsInMonth; i++) {
+      const est = estacionesActivas[Math.floor(rng() * estacionesActivas.length)]
+      const assignParcela = rng() > 0.35
+      const parcela = assignParcela
+        ? MOCK_PARCELAS[Math.floor(rng() * MOCK_PARCELAS.length)]
+        : undefined
 
-        const baseRain = isRainySeason ? 18 + rng() * 78 : 3 + rng() * 18
-        const precipitacion_mm = parseFloat(baseRain.toFixed(1))
-        const intensidadMax_mmh = parseFloat(
-          ((precipitacion_mm / duracion_h) * (1.2 + rng() * 1.1)).toFixed(1),
-        )
+      const day = 1 + Math.floor(rng() * maxDay)
+      const startHour = 6 + Math.floor(rng() * 12)
+      const duracion_h = parseFloat(
+        ((isRainySeason ? 2.5 : 1.0) + rng() * (isRainySeason ? 7.5 : 3.5)).toFixed(2),
+      )
 
-        generados.push({
-          id: `evt-hist-${year}-${month}-${i}`,
-          estacionId: est.id,
-          estacionNombre: est.nombre,
-          parcelaId: parcela?.id,
-          parcelaNombre: parcela?.nombre,
-          fechaInicio: start.toISOString(),
-          fechaFin: end.toISOString(),
-          duracion_h,
-          precipitacion_mm,
-          intensidadMax_mmh,
-          fuente: rng() > 0.22 ? 'medido' : 'estimado',
-        })
-      }
+      const start = new Date(year, month, day, startHour, 0, 0)
+      const end = new Date(start.getTime() + duracion_h * 3600 * 1000)
+      if (end.getTime() > hoy.getTime()) continue
+
+      const baseRain = isRainySeason ? 18 + rng() * 78 : 3 + rng() * 18
+      const precipitacion_mm = parseFloat(baseRain.toFixed(1))
+      const intensidadMax_mmh = parseFloat(
+        ((precipitacion_mm / duracion_h) * (1.2 + rng() * 1.1)).toFixed(1),
+      )
+
+      generados.push({
+        id: `evt-hist-${year}-${month}-${i}`,
+        estacionId: est.id,
+        estacionNombre: est.nombre,
+        parcelaId: parcela?.id,
+        parcelaNombre: parcela?.nombre,
+        fechaInicio: start.toISOString(),
+        fechaFin: end.toISOString(),
+        duracion_h,
+        precipitacion_mm,
+        intensidadMax_mmh,
+        fuente: rng() > 0.22 ? 'medido' : 'estimado',
+      })
     }
   }
 
@@ -275,7 +288,9 @@ let EVENTOS_DB: EventoLluvia[] = generarEventosHistoricosChiapas()
 
 function generarRegistrosDiarios(): RegistroDiario[] {
   const registros: RegistroDiario[] = []
-  const fechaBase = new Date('2024-01-01')
+  const hoy = new Date()
+  const fechaBase = new Date(hoy)
+  fechaBase.setDate(fechaBase.getDate() - 364)
   for (let d = 0; d < 365; d++) {
     const fecha = new Date(fechaBase)
     fecha.setDate(fecha.getDate() + d)
