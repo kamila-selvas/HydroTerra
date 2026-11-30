@@ -20,6 +20,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pentagon,
+  ShieldAlert,
   Sprout,
   Upload,
   Users,
@@ -150,6 +151,12 @@ const ANALYSIS_NAV: NavEntry[] = [
     to: '/mapas-hidrologicos',
     label: 'Mapas hidrológicos',
     icon: Waves,
+    roles: ALL_ROLES,
+  },
+  {
+    to: '/riesgos',
+    label: 'Riesgos (inundación y erosión)',
+    icon: ShieldAlert,
     roles: ALL_ROLES,
   },
   {

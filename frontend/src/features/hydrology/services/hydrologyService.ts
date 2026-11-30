@@ -3,9 +3,12 @@ import { ENV_CONFIG, httpRequest } from '@/shared/services/apiClient';
 import { mockDb } from '@/shared/services/mockDatabase';
 import { delay, relativeIso } from '@/shared/utils/formatters';
 import { calcularSimulacionHidrologica, sugerirParametrosParcela } from '../lib/hydrology';
+import { buildMockRiskMap } from '../lib/riskMaps';
 import { buildMockThematicLayers } from '../lib/thematicLayers';
 import type {
   MetodoSimulacion,
+  RiskMapResponse,
+  RiskType,
   SimulationRecord,
   SimulationRequestPayload,
   ThematicLayerResponse,
@@ -246,4 +249,42 @@ export async function getThematicLayers(
     null;
 
   return buildMockThematicLayers(parcel, variable, simulation);
+}
+
+/**
+ * Obtiene el mapa de susceptibilidad a inundación o erosión hídrica (RF-08),
+ * puntos de desbordamiento y parcelas colindantes afectadas.
+ * En modo real consulta `GET /api/v1/simulations/{id}/risk`.
+ */
+export async function getRiskMaps(
+  parcelaId: string,
+  tipo: RiskType,
+  simulacionId?: string | null,
+): Promise<RiskMapResponse> {
+  const effectiveSimId = simulacionId || 'latest';
+
+  if (!ENV_CONFIG.useMocks) {
+    const query = new URLSearchParams({
+      parcelaId,
+      tipo,
+    }).toString();
+    return httpRequest<RiskMapResponse>(
+      `/api/v1/simulations/${encodeURIComponent(effectiveSimId)}/risk?${query}`,
+    );
+  }
+
+  await delay(300);
+
+  const parcel = mockDb.parcels.find((p) => p.id === parcelaId) ?? mockDb.parcels[0];
+  if (!parcel) {
+    throw new Error('No se encontró una parcela activa para generar el mapa de riesgos.');
+  }
+
+  const simulation =
+    (simulacionId ? simulationsHistoryDb.find((s) => s.id === simulacionId) : undefined) ??
+    simulationsHistoryDb.find((s) => s.parcelaId === parcel.id) ??
+    simulationsHistoryDb[0] ??
+    null;
+
+  return buildMockRiskMap(parcel, tipo, simulation);
 }

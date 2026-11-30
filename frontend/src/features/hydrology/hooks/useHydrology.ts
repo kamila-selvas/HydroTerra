@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  getRiskMaps,
   getSimulationsHistory,
   getThematicLayers,
   runHydrologySimulation,
 } from '../services/hydrologyService';
 import type {
+  RiskType,
   SimulationRecord,
   SimulationRequestPayload,
   ThematicVariable,
@@ -15,6 +17,8 @@ export const HYDROLOGY_QUERY_KEYS = {
   history: (parcelaId?: string) => ['hydrology', 'simulations', parcelaId ?? 'all'] as const,
   thematicLayers: (parcelaId: string, variable: ThematicVariable, simulacionId?: string | null) =>
     ['hydrology', 'layers', parcelaId, variable, simulacionId ?? 'latest'] as const,
+  riskMaps: (parcelaId: string, tipo: RiskType, simulacionId?: string | null) =>
+    ['hydrology', 'risk', parcelaId, tipo, simulacionId ?? 'latest'] as const,
 };
 
 export function useSimulationsHistory(parcelaId?: string) {
@@ -44,6 +48,19 @@ export function useThematicLayers(
   return useQuery({
     queryKey: HYDROLOGY_QUERY_KEYS.thematicLayers(parcelaId ?? 'none', variable, simulacionId),
     queryFn: () => getThematicLayers(parcelaId as string, variable, simulacionId),
+    enabled: Boolean(parcelaId),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useRiskMaps(
+  parcelaId: string | null,
+  tipo: RiskType,
+  simulacionId?: string | null,
+) {
+  return useQuery({
+    queryKey: HYDROLOGY_QUERY_KEYS.riskMaps(parcelaId ?? 'none', tipo, simulacionId),
+    queryFn: () => getRiskMaps(parcelaId as string, tipo, simulacionId),
     enabled: Boolean(parcelaId),
     staleTime: 60 * 1000,
   });

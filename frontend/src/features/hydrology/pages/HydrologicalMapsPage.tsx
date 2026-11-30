@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PanelRightClose, PanelRightOpen, Waves, X } from 'lucide-react';
 import { useParcelsQuery } from '@/features/parcels/hooks/useParcels';
 import { Button } from '@/shared/components/Button';
@@ -11,11 +11,17 @@ import {
 import { useUserRole } from '@/shared/hooks/useUserRole';
 import { useUiStore } from '@/shared/stores/useUiStore';
 import { cn } from '@/shared/utils/cn';
+import { formatNumber } from '@/shared/utils/formatters';
 import { ActiveSimulationSidebar } from '../components/ActiveSimulationSidebar';
-import { HydrologicalThematicMap } from '../components/HydrologicalThematicMap';
+import {
+  HydrologicalThematicMap,
+  type MapCanvasHandle,
+} from '../components/HydrologicalThematicMap';
+import { MapExportMenu } from '../components/MapExportMenu';
 import { EstimatedModelBadge } from '../components/SimulationNotice';
 import { useActiveSimulationStore } from '../hooks/useActiveSimulationStore';
 import { useSimulationsHistory, useThematicLayers } from '../hooks/useHydrology';
+import { etiquetaMetodo } from '../lib/hydrology';
 import { THEMATIC_VARIABLE_LIST } from '../lib/thematicLayers';
 import type { ThematicVariable } from '../types';
 
@@ -38,6 +44,7 @@ export function HydrologicalMapsPage() {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
   );
+  const mapHandleRef = useRef<MapCanvasHandle | null>(null);
 
   const {
     data: parcels = [],
@@ -99,25 +106,57 @@ export function HydrologicalMapsPage() {
             <EstimatedModelBadge />
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setSidebarOpen((prev) => !prev)}
-            aria-expanded={sidebarOpen}
-            aria-controls="hydro-maps-sidebar"
-          >
-            {sidebarOpen ? (
-              <>
-                <PanelRightClose className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Ocultar panel</span>
-              </>
-            ) : (
-              <>
-                <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
-                <span>Simulación y leyenda</span>
-              </>
-            )}
-          </Button>
+          <div className="flex items-center gap-2">
+            <MapExportMenu
+              disabled={!layerData || !activeParcel}
+              getExportOptions={() => {
+                if (!layerData || !activeParcel) return null;
+                return {
+                  getCanvas: () => mapHandleRef.current?.getCanvas() ?? null,
+                  filenameBase: `mapa-${layerData.variable}-${activeParcel.referenceCode}`,
+                  title: `Mapa Hidrológico · ${layerData.variableLabel}`,
+                  subtitle: `${activeParcel.municipality}, Chiapas (${formatNumber(activeParcel.areaHa, 2)} ha)`,
+                  parcelName: activeParcel.name,
+                  simulationSummary: activeSimulation
+                    ? `Simulación activa: ${etiquetaMetodo(activeSimulation.parametros.metodo)} · P=${formatNumber(activeSimulation.parametros.precipitacion_mm, 1)} mm · Q=${formatNumber(activeSimulation.laminaEscurrida_mm, 2)} mm · Qp=${formatNumber(activeSimulation.caudalPico_m3s, 3)} m³/s`
+                    : undefined,
+                  legendTitle: layerData.variableLabel,
+                  legendUnit: layerData.unidad,
+                  legendItems: layerData.legend,
+                  statsRows: [
+                    { label: 'Valor mínimo', value: `${formatNumber(layerData.stats.min, 1)} ${layerData.unidad}` },
+                    { label: 'Valor medio', value: `${formatNumber(layerData.stats.mean, 1)} ${layerData.unidad}` },
+                    { label: 'Valor máximo', value: `${formatNumber(layerData.stats.max, 1)} ${layerData.unidad}` },
+                    {
+                      label: 'Rutas principales',
+                      value: `${layerData.stats.rutasPrincipales} / ${layerData.stats.rutasTotales}`,
+                    },
+                    { label: 'Área parcela', value: `${formatNumber(activeParcel.areaHa, 2)} ha` },
+                  ],
+                };
+              }}
+            />
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              aria-expanded={sidebarOpen}
+              aria-controls="hydro-maps-sidebar"
+            >
+              {sidebarOpen ? (
+                <>
+                  <PanelRightClose className="h-4 w-4" aria-hidden="true" />
+                  <span className="hidden sm:inline">Ocultar panel</span>
+                </>
+              ) : (
+                <>
+                  <PanelRightOpen className="h-4 w-4" aria-hidden="true" />
+                  <span>Simulación y leyenda</span>
+                </>
+              )}
+            </Button>
+          </div>
         </div>
 
         {/* Selector de las 5 variables temáticas */}
@@ -186,6 +225,7 @@ export function HydrologicalMapsPage() {
           </div>
         ) : (
           <HydrologicalThematicMap
+            ref={mapHandleRef}
             layerData={layerData}
             isFetching={loadingLayers || fetchingLayers}
             mapBaseLayer={mapBaseLayer}

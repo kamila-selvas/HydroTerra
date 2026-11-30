@@ -1,5 +1,5 @@
 // ─── Tipos del módulo de Simulación y Mapas Hidrológicos ──────────────────────
-import type { Feature, FeatureCollection, LineString, Polygon } from 'geojson';
+import type { Feature, FeatureCollection, LineString, Point, Polygon } from 'geojson';
 import type { LegendItem } from '@/shared/components/ScientificLegend';
 
 export type MetodoSimulacion = 'SCS-CN' | 'Racional';
@@ -107,6 +107,90 @@ export interface ThematicLayerResponse {
   flowPaths: FeatureCollection<LineString, FlowPathProperties>;
   legend: LegendItem[];
   stats: ThematicLayerStats;
+  generatedAt: string;
+  fuente: 'estimated';
+}
+
+// ─── Tipos para Mapas de Riesgo de Inundación y Erosión (RF-08 /riesgos) ──────
+
+export type RiskType = 'flood' | 'erosion';
+
+export type RiskLevelKey = 'muy_bajo' | 'bajo' | 'moderado' | 'alto' | 'muy_alto';
+
+export interface RiskThresholds {
+  bajoMin: number;
+  moderadoMin: number;
+  altoMin: number;
+  muyAltoMin: number;
+}
+
+export interface RiskZoneProperties {
+  id: string;
+  valor: number;
+  areaHa: number;
+  nivel: RiskLevelKey;
+  color: string;
+  etiquetaNivel: string;
+  sector: string;
+}
+
+export interface OverflowPoint {
+  id: string;
+  nombre: string;
+  ubicacion: string;
+  coordenadas: [number, number]; // [lng, lat]
+  valorEstimado: number;
+  caudalDesborde_m3s: number;
+  severidad: 'moderado' | 'alto' | 'muy_alto';
+  descripcion: string;
+}
+
+export interface NeighborAffectedParcel {
+  id: string;
+  nombre: string;
+  orientacion: string;
+  superficieAfectada_ha: number;
+  nivelRiesgo: RiskLevelKey;
+  observacion: string;
+  centro: [number, number]; // [lng, lat]
+  geometry: Polygon;
+}
+
+export interface RiskLevelStat {
+  nivel: RiskLevelKey;
+  label: string;
+  color: string;
+  rango: string;
+  areaHa: number;
+  porcentaje: number;
+}
+
+export interface RiskMapResponse {
+  parcelaId: string;
+  parcelaNombre: string;
+  areaTotal_ha: number;
+  simulacionId: string;
+  tipo: RiskType;
+  titulo: string;
+  unidad: string;
+  descripcion: string;
+  bbox: BoundingBox;
+  defaultThresholds: RiskThresholds;
+  parcelPolygon: Feature<Polygon, { id: string; nombre: string; areaHa: number }>;
+  riskZones: FeatureCollection<Polygon, RiskZoneProperties>;
+  overflowPoints: OverflowPoint[];
+  overflowPointsGeoJson: FeatureCollection<Point, OverflowPoint>;
+  neighborParcels: NeighborAffectedParcel[];
+  neighborParcelsGeoJson: FeatureCollection<
+    Polygon,
+    {
+      id: string;
+      nombre: string;
+      orientacion: string;
+      superficieAfectada_ha: number;
+      nivelRiesgo: RiskLevelKey;
+    }
+  >;
   generatedAt: string;
   fuente: 'estimated';
 }

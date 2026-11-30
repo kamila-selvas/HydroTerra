@@ -32,3 +32,44 @@ export const simulationFormSchema = z.object({
 });
 
 export type SimulationFormValues = z.infer<typeof simulationFormSchema>;
+
+export const riskThresholdsSchema = z
+  .object({
+    bajoMin: requiredFiniteNumber('el umbral de nivel Bajo')
+      .gt(0, 'El umbral Bajo debe ser mayor que 0.')
+      .max(500, 'El umbral Bajo no puede exceder 500.'),
+    moderadoMin: requiredFiniteNumber('el umbral de nivel Moderado')
+      .gt(0, 'El umbral Moderado debe ser mayor que 0.')
+      .max(500, 'El umbral Moderado no puede exceder 500.'),
+    altoMin: requiredFiniteNumber('el umbral de nivel Alto')
+      .gt(0, 'El umbral Alto debe ser mayor que 0.')
+      .max(500, 'El umbral Alto no puede exceder 500.'),
+    muyAltoMin: requiredFiniteNumber('el umbral de nivel Muy alto')
+      .gt(0, 'El umbral Muy alto debe ser mayor que 0.')
+      .max(500, 'El umbral Muy alto no puede exceder 500.'),
+  })
+  .superRefine((vals, ctx) => {
+    if (vals.moderadoMin <= vals.bajoMin) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['moderadoMin'],
+        message: 'El umbral Moderado debe ser estrictamente mayor que el umbral Bajo.',
+      });
+    }
+    if (vals.altoMin <= vals.moderadoMin) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['altoMin'],
+        message: 'El umbral Alto debe ser estrictamente mayor que el umbral Moderado.',
+      });
+    }
+    if (vals.muyAltoMin <= vals.altoMin) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['muyAltoMin'],
+        message: 'El umbral Muy alto debe ser estrictamente mayor que el umbral Alto.',
+      });
+    }
+  });
+
+export type RiskThresholdsFormValues = z.infer<typeof riskThresholdsSchema>;

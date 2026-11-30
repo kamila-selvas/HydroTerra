@@ -28,6 +28,11 @@ const HydrologicalMapsPage = lazy(() =>
     default: m.HydrologicalMapsPage,
   })),
 );
+const RiskMapsPage = lazy(() =>
+  import('@/features/hydrology/pages/RiskMapsPage').then((m) => ({
+    default: m.RiskMapsPage,
+  })),
+);
 const EstacionesPage = lazy(() =>
   import('@/features/rainfall/pages/EstacionesPage').then((m) => ({ default: m.EstacionesPage })),
 );
@@ -126,6 +131,7 @@ export const appRouter = createBrowserRouter([
           },
           { path: '/simulacion', element: withRouteFallback(<SimulationPage />) },
           { path: '/mapas-hidrologicos', element: withRouteFallback(<HydrologicalMapsPage />) },
+          { path: '/riesgos', element: withRouteFallback(<RiskMapsPage />) },
           { path: '/comparativas', element: withRouteFallback(<ComparativasPage />) },
           { path: '/reportes', element: withRouteFallback(<ReportesPage />) },
 

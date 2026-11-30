@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import maplibregl, { type GeoJSONSource, type ImageSource } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
@@ -56,20 +56,28 @@ interface HydrologicalThematicMapProps {
   onToggleOnlyMainRoutes: () => void;
 }
 
-export function HydrologicalThematicMap({
-  layerData,
-  isFetching,
-  mapBaseLayer,
-  onBaseLayerChange,
-  opacity,
-  onOpacityChange,
-  showRaster,
-  onToggleRaster,
-  showFlowPaths,
-  onToggleFlowPaths,
-  onlyMainRoutes,
-  onToggleOnlyMainRoutes,
-}: HydrologicalThematicMapProps) {
+export interface MapCanvasHandle {
+  getCanvas: () => HTMLCanvasElement | null;
+}
+
+export const HydrologicalThematicMap = forwardRef<MapCanvasHandle, HydrologicalThematicMapProps>(
+  function HydrologicalThematicMap(
+    {
+      layerData,
+      isFetching,
+      mapBaseLayer,
+      onBaseLayerChange,
+      opacity,
+      onOpacityChange,
+      showRaster,
+      onToggleRaster,
+      showFlowPaths,
+      onToggleFlowPaths,
+      onlyMainRoutes,
+      onToggleOnlyMainRoutes,
+    },
+    ref,
+  ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const lastFittedParcelRef = useRef<string | null>(null);
@@ -93,6 +101,14 @@ export function HydrologicalThematicMap({
     lng: -93.2265,
   });
   const [selectedRoute, setSelectedRoute] = useState<FlowPathProperties | null>(null);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getCanvas: () => mapRef.current?.getCanvas() ?? null,
+    }),
+    [],
+  );
 
   const syncThematicLayers = useCallback((map: maplibregl.Map) => {
     const data = layerDataRef.current;
@@ -303,6 +319,7 @@ export function HydrologicalThematicMap({
         center: [-93.2265, 16.2082],
         zoom: 14.5,
         attributionControl: false,
+        preserveDrawingBuffer: true,
       });
     } catch (err) {
       setMapError(
@@ -649,4 +666,4 @@ export function HydrologicalThematicMap({
       )}
     </div>
   );
-}
+});
